@@ -198,6 +198,20 @@ function YoutubeIframePlayer() {
     this.safeCall('setVolume', vol);
   };
 
+  // YoutubePlayer listens to YouTube events through global callbacks
+  // (window.onYoutubeStateChange and window.onYoutubeError) that each new
+  // instance replaces, e.g. the ones created by postBox.js to fetch metadata.
+  // => restore the callbacks of the YoutubePlayer used for playback.
+  let directPlayerCallbacks = null;
+  const OriginalYoutubePlayer = window.YoutubePlayer;
+  window.YoutubePlayer = function YoutubePlayer() {
+    const result = OriginalYoutubePlayer.apply(this, arguments);
+    if (directPlayerCallbacks) Object.assign(window, directPlayerCallbacks);
+    return result;
+  };
+  window.YoutubePlayer.prototype = OriginalYoutubePlayer.prototype;
+  window.YoutubePlayer.super_ = OriginalYoutubePlayer.super_;
+
   // plays YouTube videos directly from the current domain (YoutubePlayer from
   // playemjs), and falls back to RemotePlayer if YouTube refuses to play them.
   function Player(eventHandlers, embedVars) {
@@ -209,6 +223,10 @@ function YoutubeIframePlayer() {
       this.makeEventHandlers('direct'),
       this.embedVars,
     );
+    directPlayerCallbacks = {
+      onYoutubeStateChange: window.onYoutubeStateChange,
+      onYoutubeError: window.onYoutubeError,
+    };
     this.remote = new RemotePlayer(
       this.makeEventHandlers('remote'),
       this.embedVars,
