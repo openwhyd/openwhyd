@@ -1,7 +1,12 @@
-// this file patches playemjs' Youtube player, so that it streams tracks from an
-// iframe hosted on a different domain name.
+/* globals YoutubePlayer */
+
+// this file patches playemjs' Youtube player, so that it first tries to stream
+// tracks directly from the current domain name (e.g. openwhyd.org), and falls
+// back to streaming them from an iframe hosted on a different domain name
+// (CloudFront) if YouTube refuses to play the video from the current domain
+// (e.g. error 150: some videos can't be embedded on some domains).
 //
-// it will load YoutubePlayerIframe.html or YoutubePlayerIframeLocal.html,
+// the fallback iframe loads YoutubePlayerIframe.html or YoutubePlayerIframeLocal.html,
 // based on the domain name where openwhyd is running (local or production),
 // which will load whydRemotePlayer.js so that openwhyd can control the playback.
 //
@@ -20,7 +25,7 @@ function YoutubeIframePlayer() {
 
 (function () {
   const isLocal =
-    window.location.href.indexOf('http://localhost:') == 0 ||
+    window.location.href.indexOf('http://localhost:') === 0 ||
     /^https?:\/\/(\w+)\.openwhyd\.(\w+)(:8080)?\//.test(window.location.href);
 
   const IFRAME_HOST = isLocal
@@ -30,38 +35,69 @@ function YoutubeIframePlayer() {
       ? '/html/YoutubePlayerIframeLocal.html'
       : '/html/YoutubePlayerIframe.html'; // same file, except it explicitly loads playem-all.js and whydRemotePlayer.js from the openwhyd.org domain
 
-  function Player(eventHandlers, embedVars) {
+  // cf https://developers.google.com/youtube/iframe_api_reference#onError
+  const YOUTUBE_ERRORS = {
+    2: 'invalid video id',
+    5: 'HTML5 player error',
+    100: 'video not found, removed or private',
+    101: 'video owner does not allow embedding on this domain',
+    150: 'video owner does not allow embedding on this domain',
+    153: 'missing embedder identity (referrer)',
+  };
+
+  // errors that would also happen when playing from the fallback iframe
+  const ERRORS_WITHOUT_FALLBACK = [2, 100];
+
+  // turns errors from YoutubePlayer ({ source, code: YT event }) into a
+  // serializable object that can be logged (js console, datadog) and stored.
+  function normalizeYoutubeError(error, details) {
+    const err = error || {};
+    const code =
+      err.code && typeof err.code === 'object' ? err.code.data : err.code;
+    return Object.assign(
+      {
+        source: err.source || 'YoutubePlayer',
+        code: code,
+        message: YOUTUBE_ERRORS[code] || 'unknown YouTube error',
+      },
+      details,
+    );
+  }
+
+  // plays YouTube videos from an iframe hosted on IFRAME_HOST
+  function RemotePlayer(eventHandlers, embedVars) {
     const that = this;
     this.iframeReady = false;
     this.eventHandlers = eventHandlers || {};
     this.embedVars = embedVars || {};
     this.label = 'Youtube';
     window.addEventListener('message', function (e) {
-      if (e.origin === IFRAME_HOST) {
-        let message, param;
-        try {
-          message = JSON.parse(e.data);
-          param = message.data[0];
-        } catch (err) {
-          console.warn('skipping message with invalid data:', e);
-          return;
-        }
-        that.iframeReady = true;
-        //for (let i in message.data)
-        //	if (message.data[i] == "(object)")
-        //    message.data[i] = that;
-        if (param == '(player)') param = that;
-        //console.log("[youtube-iframe-player] iframe says:", message.code, param);
-        if (message.code == 'onApiReady')
-          that.safeCall('play', that.embedVars.videoId);
-        else that.safeClientCall(message.code, param);
+      if (e.origin !== IFRAME_HOST) return;
+      let message, args;
+      try {
+        message = JSON.parse(e.data);
+        // data is an array or a serialized `arguments` object: {"0":…, "1":…}
+        args = Object.keys(message.data)
+          .sort(function (a, b) {
+            return a - b;
+          })
+          .map(function (key) {
+            return message.data[key] === '(player)' ? that : message.data[key];
+          });
+      } catch (err) {
+        console.warn('skipping message with invalid data:', e.data);
+        return;
       }
+      that.iframeReady = true;
+      if (message.code === 'onApiReady')
+        that.safeCall('play', that.embedVars.videoId);
+      else that.safeClientCall.apply(that, [message.code].concat(args));
     });
     this.isReady = true;
     this.safeClientCall('onApiReady', this);
   }
 
-  Player.prototype.safeCall = function (fctName) {
+  RemotePlayer.prototype.safeCall = function (fctName) {
     if (!this.iframeReady)
       return console.warn('YT-iframe not ready => ignoring call to', fctName);
     try {
@@ -75,15 +111,19 @@ function YoutubeIframePlayer() {
     }
   };
 
-  Player.prototype.safeClientCall = function (fctName, param) {
+  RemotePlayer.prototype.safeClientCall = function (fctName) {
     try {
-      if (this.eventHandlers[fctName]) this.eventHandlers[fctName](param);
+      if (this.eventHandlers[fctName])
+        this.eventHandlers[fctName].apply(
+          null,
+          Array.prototype.slice.call(arguments, 1),
+        );
     } catch (e) {
       console.error('YT safeclientcall error', e.stack);
     }
   };
 
-  Player.prototype.getEid = function (url) {
+  RemotePlayer.prototype.getEid = function (url) {
     if (
       /(youtube\.com\/(v\/|embed\/|(?:.+)?[?&]v=)|youtu\.be\/)([a-zA-Z0-9_-]+)/.test(
         url,
@@ -94,7 +134,7 @@ function YoutubeIframePlayer() {
       return RegExp.lastParen;
   };
 
-  Player.prototype.play = function (id) {
+  RemotePlayer.prototype.play = function (id) {
     const that = this;
     this.iframeReady = false;
     this.embedVars.videoId = id;
@@ -127,15 +167,15 @@ function YoutubeIframePlayer() {
     this.embedVars.playerContainer.appendChild(this.iframe);
   };
 
-  Player.prototype.pause = function () {
+  RemotePlayer.prototype.pause = function () {
     this.safeCall('pause');
   };
 
-  Player.prototype.resume = function () {
+  RemotePlayer.prototype.resume = function () {
     this.safeCall('resume');
   };
 
-  Player.prototype.stop = function () {
+  RemotePlayer.prototype.stop = function () {
     this.iframeReady = false;
     this.safeCall('stop');
     try {
@@ -146,20 +186,135 @@ function YoutubeIframePlayer() {
     }
   };
 
-  Player.prototype.getTrackPosition = function () {
+  RemotePlayer.prototype.getTrackPosition = function () {
     this.safeCall('getTrackPosition'); // -> will call onTrackInfo()
   };
 
-  Player.prototype.setTrackPosition = function (pos) {
+  RemotePlayer.prototype.setTrackPosition = function (pos) {
     this.safeCall('setTrackPosition', pos);
   };
 
-  Player.prototype.setVolume = function (vol) {
+  RemotePlayer.prototype.setVolume = function (vol) {
     this.safeCall('setVolume', vol);
   };
 
-  //return Player;
-  //inherits(YoutubeIframePlayer, Player);
+  // plays YouTube videos directly from the current domain (YoutubePlayer from
+  // playemjs), and falls back to RemotePlayer if YouTube refuses to play them.
+  function Player(eventHandlers, embedVars) {
+    this.label = 'Youtube';
+    this.eventHandlers = eventHandlers || {};
+    this.embedVars = embedVars || {};
+    this.active = null; // player currently in use: this.direct or this.remote
+    this.direct = new YoutubePlayer(
+      this.makeEventHandlers('direct'),
+      this.embedVars,
+    );
+    this.remote = new RemotePlayer(
+      this.makeEventHandlers('remote'),
+      this.embedVars,
+    );
+    this.isReady = true;
+    this.safeClientCall('onApiReady', this);
+  }
+
+  Player.prototype.safeClientCall = RemotePlayer.prototype.safeClientCall;
+  Player.prototype.getEid = RemotePlayer.prototype.getEid;
+
+  // read by playemjs, e.g. to get the duration of the track being played
+  Object.defineProperty(Player.prototype, 'trackInfo', {
+    get: function () {
+      return (this.active && this.active.trackInfo) || {};
+    },
+  });
+
+  // returns event handlers that forward events from this.direct or
+  // this.remote to playemjs, as if they were emitted by this player.
+  Player.prototype.makeEventHandlers = function (kind) {
+    const that = this;
+    const handlers = {};
+    [
+      'onApiReady',
+      'onEmbedReady',
+      'onBuffering',
+      'onPlaying',
+      'onPaused',
+      'onEnded',
+      'onTrackInfo',
+      'onError',
+    ].forEach(function (evt) {
+      handlers[evt] = function (playerOrTrackInfo, error) {
+        // this player already notified playemjs that its api is ready,
+        // and events from a player that is not in use anymore are irrelevant
+        if (evt === 'onApiReady' || that.active !== that[kind]) return;
+        if (evt === 'onError') that.handleError(kind, error);
+        else if (evt === 'onTrackInfo')
+          that.safeClientCall(evt, playerOrTrackInfo);
+        else that.safeClientCall(evt, that);
+      };
+    });
+    return handlers;
+  };
+
+  Player.prototype.handleError = function (kind, rawError) {
+    const videoId = this.embedVars.videoId;
+    const error = normalizeYoutubeError(rawError, {
+      videoId: videoId,
+      via: kind === 'direct' ? window.location.host : IFRAME_HOST,
+    });
+    if (kind === 'direct' && ERRORS_WITHOUT_FALLBACK.indexOf(error.code) < 0) {
+      console.warn(
+        `YouTube error ${error.code} (${error.message}) on video ${videoId} from ${error.via} => retrying from ${IFRAME_HOST}`,
+      );
+      this.playRemote(videoId);
+    } else {
+      this.safeClientCall('onError', this, error);
+    }
+  };
+
+  Player.prototype.stopDirect = function () {
+    this.direct.stop();
+    try {
+      this.direct.player.destroy(); // removes YouTube's iframe
+    } catch (e) {
+      // the player was not embedded yet
+    }
+  };
+
+  Player.prototype.playRemote = function (id) {
+    if (this.active === this.direct) this.stopDirect();
+    this.active = this.remote;
+    this.remote.play(id);
+  };
+
+  Player.prototype.play = function (id) {
+    this.stop();
+    if (this.direct.isReady) {
+      this.active = this.direct;
+      this.direct.play(id);
+    } else {
+      // YouTube's iframe api is not loaded yet, or could not be loaded
+      this.playRemote(id);
+    }
+  };
+
+  Player.prototype.stop = function () {
+    if (this.active === this.direct) this.stopDirect();
+    else if (this.active) this.active.stop();
+    this.active = null;
+  };
+
+  [
+    'pause',
+    'resume',
+    'getTrackPosition',
+    'setTrackPosition',
+    'setVolume',
+  ].forEach(function (fctName) {
+    Player.prototype[fctName] = function () {
+      if (this.active) this.active[fctName].apply(this.active, arguments);
+    };
+  });
+
   Player.prototype.fetchMetadata = YoutubePlayer.prototype.fetchMetadata;
   Player.prototype.searchTracks = YoutubePlayer.prototype.searchTracks;
   YoutubeIframePlayer.prototype = Player.prototype;

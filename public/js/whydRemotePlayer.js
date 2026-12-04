@@ -56,6 +56,13 @@
       post(evt, arguments);
     };
   });
+  // send YouTube's error code (e.g. 150) instead of the whole YT event object
+  eventHandlers.onError = function (player, error) {
+    const err = error || {};
+    const code =
+      err.code && typeof err.code === 'object' ? err.code.data : err.code;
+    post('onError', [player, Object.assign({}, err, { code: code })]);
+  };
   /*
   eventHandlers.onEmbedReady = function(){
     (function maxSize(el){
