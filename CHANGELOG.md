@@ -1,3 +1,10 @@
+## [1.65.8](https://github.com/openwhyd/openwhyd/compare/v1.65.7...v1.65.8) (2026-12-04)
+
+
+### Bug Fixes
+
+* **youtube:** play videos from openwhyd.org, fall back to CloudFront iframe, log real error codes ([#1007](https://github.com/openwhyd/openwhyd/issues/1007)) ([ff88ecb](https://github.com/openwhyd/openwhyd/commit/ff88ecbf07f91c551cbc59488241b43e094f3706))
+
 ## [1.65.7](https://github.com/openwhyd/openwhyd/compare/v1.65.6...v1.65.7) (2026-11-25)
 
 
