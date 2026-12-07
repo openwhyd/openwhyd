@@ -1,3 +1,10 @@
+## [1.65.9](https://github.com/openwhyd/openwhyd/compare/v1.65.8...v1.65.9) (2026-12-07)
+
+
+### Bug Fixes
+
+* **deps:** bump nodejs to 26.14 + delete `.augment/` ([#1009](https://github.com/openwhyd/openwhyd/issues/1009)) ([eaa6ea6](https://github.com/openwhyd/openwhyd/commit/eaa6ea6be5e4abb61d578a4b12c55436b5651749))
+
 ## [1.65.8](https://github.com/openwhyd/openwhyd/compare/v1.65.7...v1.65.8) (2026-12-04)
 
 
