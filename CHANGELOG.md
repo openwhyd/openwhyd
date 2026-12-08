@@ -1,3 +1,10 @@
+## [1.65.10](https://github.com/openwhyd/openwhyd/compare/v1.65.9...v1.65.10) (2026-12-08)
+
+
+### Bug Fixes
+
+* **youtube:** stretch the video in fullscreen mode when playing from openwhyd.org ([#1010](https://github.com/openwhyd/openwhyd/issues/1010)) ([ecd4fb3](https://github.com/openwhyd/openwhyd/commit/ecd4fb31e1ca7c6319ee8f68b972a1200aa732b7))
+
 ## [1.65.9](https://github.com/openwhyd/openwhyd/compare/v1.65.8...v1.65.9) (2026-12-07)
 
 
