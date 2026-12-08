@@ -2955,6 +2955,14 @@ body.pgWithSideBar .post > h2 {
   height: 100%;
 }
 
+/* YouTube's iframe api sets fixed width and height attributes on the iframe
+   => make it fill its container, including in fullscreen mode */
+#playerContainer > div > #genericholder > iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 #playerContainer > div > #playBtnOverlay.paused {
   background: url('/images/play-big.png') no-repeat center center;
 }
