@@ -20,24 +20,6 @@ function stringify(a) {
   return '' + a;
 }
 
-function combineResult(cb) {
-  return function (err, res) {
-    if (cb) cb(err ? { error: err } : res);
-    else if (err) console.trace('error in comment.combineResult', err);
-  };
-}
-
-function combineResultArray(cb) {
-  return function (err, res) {
-    if (err) {
-      if (cb) cb({ error: err });
-      else console.trace('error in comment.combineResultArray', err);
-    } else {
-      res.toArray(combineResult(cb));
-    }
-  };
-}
-
 exports.fetchLast = function (p, cb) {
   p = p || {};
   if (!p.pId) cb({ error: 'missing field: pId' });
@@ -63,11 +45,18 @@ exports.fetch = async function (q, p, cb) {
     };
   const { fields } = p ?? {};
   delete p.fields;
-  const results = await getCol()
-    .find(q, p)
-    .project(fields ?? {})
-    .toArray();
-  combineResultArray(cb)(results);
+  let results;
+  try {
+    results = await getCol()
+      .find(q, p)
+      .project(fields ?? {})
+      .toArray();
+  } catch (err) {
+    console.error('comment.fetch failed:', err.message);
+    cb?.({ error: err });
+    return;
+  }
+  cb?.(results);
 };
 
 function notifyUsers(comment) {
