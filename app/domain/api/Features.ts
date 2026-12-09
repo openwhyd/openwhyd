@@ -24,7 +24,7 @@ export type PostTrackRequest = {
   title: string;
   thumbnail?: string;
   description?: string;
-  // TODO: Add fields: playlistId, etc...
+  toPlaylistId?: number | null;
 };
 
 /**

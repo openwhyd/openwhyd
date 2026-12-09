@@ -2,11 +2,28 @@
 
 const config = require('../../models/config.js');
 const postModel = require('../../models/post.js');
+const { ErrorWithStatusCode } = require('../../lib/ErrorWithStatusCode.js');
 
 /**
  * @type {import('../../domain/api/Features.js').PostTrack}
  */
 async function postTrack(user, postTrackRequest) {
+  // validate destination playlist if specified
+  /** @type {{ id: number, name: string } | undefined} */
+  let pl;
+  if (postTrackRequest.toPlaylistId != null) {
+    const playlist = user.playlists?.find(
+      (p) => p.id === postTrackRequest.toPlaylistId,
+    );
+    if (!playlist) {
+      throw new ErrorWithStatusCode(
+        400,
+        `playlist not found: ${postTrackRequest.toPlaylistId}`,
+      );
+    }
+    pl = { id: playlist.id, name: playlist.name };
+  }
+
   // extract the youtube video id from the URL
   const eId = config.translateUrlToEid(postTrackRequest.url);
   if (!eId || !eId.startsWith('/yt/'))
@@ -21,6 +38,7 @@ async function postTrack(user, postTrackRequest) {
     name: postTrackRequest.title,
     img: postTrackRequest.thumbnail,
     text: postTrackRequest.description,
+    ...(pl ? { pl } : {}),
   };
   console.log(`/api/v2/postTrack doc:`, JSON.stringify(postDocument));
 

@@ -177,4 +177,160 @@ describe('postTrack API', () => {
       assert.equal(postCount, 0);
     });
   });
+
+  describe('toPlaylistId parameter', () => {
+    const config = require('../../app/models/config.js');
+    const postModel = require('../../app/models/post.js');
+    const {
+      postTrack,
+    } = require('../../app/api-v2/provisional-features/postTrack.js');
+    const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', {
+      modulusLength: 2048,
+    });
+    const originalGetByUserId = userCollection.getByUserId;
+    const originalTranslateUrlToEid = config.translateUrlToEid;
+    const originalSavePost = postModel.savePost;
+    const audience = 'http://localhost/api/v2/';
+    /** @type {string} */
+    let issuer;
+    /** @type {import('http').Server} */
+    let server;
+    /** @type {import('express').Express} */
+    let app;
+    /** @type {any} */
+    let savedPostDoc;
+
+    before(async () => {
+      const authServer = express();
+      authServer.get('/.well-known/openid-configuration', (req, res) =>
+        res.json({ issuer, jwks_uri: `${issuer}jwks` }),
+      );
+      authServer.get('/jwks', (req, res) =>
+        res.json({
+          keys: [{ ...publicKey.export({ format: 'jwk' }), kid: 'test-key' }],
+        }),
+      );
+      server = http.createServer(authServer);
+      await /** @type {Promise<void>} */ (
+        new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+      );
+      const address = server.address();
+      assert(address && typeof address !== 'string');
+      issuer = `http://127.0.0.1:${address.port}/`;
+    });
+
+    after(async () => {
+      await /** @type {Promise<void>} */ (
+        new Promise((resolve, reject) =>
+          server.close((err) => (err ? reject(err) : resolve())),
+        )
+      );
+    });
+
+    beforeEach(() => {
+      savedPostDoc = null;
+      userCollection.getByUserId = async () =>
+        new User('123', 'test user', [{ id: 1, name: 'Chill Vibes' }]);
+      config.translateUrlToEid = () => '/yt/0Py06HxGqdk';
+      postModel.savePost = (doc, cb) => {
+        savedPostDoc = doc;
+        cb({ _id: 'post123', ...doc });
+      };
+
+      app = express();
+      app.use(express.json());
+      injectOpenwhydAPIV2(
+        app,
+        { issuerBaseURL: issuer, urlPrefix: 'http://localhost' },
+        { postTrack },
+      );
+    });
+
+    afterEach(() => {
+      userCollection.getByUserId = originalGetByUserId;
+      config.translateUrlToEid = originalTranslateUrlToEid;
+      postModel.savePost = originalSavePost;
+    });
+
+    /** @param {{ scope?: string }} claims */
+    function makeToken(claims) {
+      /** @param {object} value */
+      const encode = (value) =>
+        Buffer.from(JSON.stringify(value)).toString('base64url');
+      const header = encode({ alg: 'RS256', typ: 'JWT', kid: 'test-key' });
+      const payload = encode({
+        iss: issuer,
+        aud: audience,
+        sub: 'auth0|123',
+        exp: Math.floor(Date.now() / 1000) + 60,
+        ...claims,
+      });
+      const input = `${header}.${payload}`;
+      const signature = crypto.sign(
+        'RSA-SHA256',
+        Buffer.from(input),
+        privateKey,
+      );
+      return `${input}.${signature.toString('base64url')}`;
+    }
+
+    it('posts track to an existing user playlist when toPlaylistId is valid', async () => {
+      const response = await request(app)
+        .post('/api/v2/postTrack')
+        .auth(makeToken({ scope: 'post:track' }), { type: 'bearer' })
+        .send({
+          url: 'https://www.youtube.com/watch?v=0Py06HxGqdk',
+          title: 'Open Your Mind',
+          toPlaylistId: 1,
+        })
+        .expect(200);
+
+      assert.equal(typeof response.body.url, 'string');
+      assert.deepEqual(savedPostDoc.pl, { id: 1, name: 'Chill Vibes' });
+    });
+
+    it('allows toPlaylistId to be null', async () => {
+      await request(app)
+        .post('/api/v2/postTrack')
+        .auth(makeToken({ scope: 'post:track' }), { type: 'bearer' })
+        .send({
+          url: 'https://www.youtube.com/watch?v=0Py06HxGqdk',
+          title: 'Open Your Mind',
+          toPlaylistId: null,
+        })
+        .expect(200);
+
+      assert.equal(savedPostDoc.pl, undefined);
+    });
+
+    it('returns 400 when toPlaylistId does not exist for the user', async () => {
+      const response = await request(app)
+        .post('/api/v2/postTrack')
+        .auth(makeToken({ scope: 'post:track' }), { type: 'bearer' })
+        .send({
+          url: 'https://www.youtube.com/watch?v=0Py06HxGqdk',
+          title: 'Open Your Mind',
+          toPlaylistId: 99,
+        })
+        .expect(400);
+
+      assert.equal(response.body.error, 'playlist not found: 99');
+      assert.equal(savedPostDoc, null);
+    });
+
+    it('returns 400 when toPlaylistId is not a number', async () => {
+      const response = await request(app)
+        .post('/api/v2/postTrack')
+        .auth(makeToken({ scope: 'post:track' }), { type: 'bearer' })
+        .send({
+          url: 'https://www.youtube.com/watch?v=0Py06HxGqdk',
+          title: 'Open Your Mind',
+          toPlaylistId: '1',
+        })
+        .expect(400);
+
+      assert.match(response.body.error, /toPlaylistId must be number/);
+      assert.equal(savedPostDoc, null);
+    });
+  });
 });
