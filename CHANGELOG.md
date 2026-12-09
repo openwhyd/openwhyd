@@ -1,3 +1,10 @@
+## [1.65.14](https://github.com/openwhyd/openwhyd/compare/v1.65.13...v1.65.14) (2026-12-09)
+
+
+### Bug Fixes
+
+* **notif:** don't crash when unloving a post whose "loves" notif is gone ([#1014](https://github.com/openwhyd/openwhyd/issues/1014)) ([c25edde](https://github.com/openwhyd/openwhyd/commit/c25edde15575002e6ae76480da5bb82bfbf068b3))
+
 ## [1.65.13](https://github.com/openwhyd/openwhyd/compare/v1.65.12...v1.65.13) (2026-12-09)
 
 
