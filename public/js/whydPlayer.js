@@ -716,8 +716,20 @@ function WhydPlayer() {
         window.toggleLovePost(currentTrack.metadata.post.dataset.pid);
     },
     repost: function () {
-      if (currentTrack.metadata)
-        window.publishPost(currentTrack.metadata.post.dataset.pid);
+      const post = currentTrack?.metadata?.post;
+      if (!post) return;
+      const pid = post.dataset.pid;
+      if (pid) {
+        window.publishPost(pid);
+        return;
+      }
+      // track was not posted yet (e.g. on a /yt/<id> page) => add it by eId
+      const $post = $(post);
+      window.publishPost({
+        eId: $post.find('.thumb').attr('data-eid'),
+        title: $post.find('h2 a').first().text(),
+        img: $post.find('.thumb img').first().attr('src'),
+      });
     },
     comment: function () {
       if (currentTrack.metadata)

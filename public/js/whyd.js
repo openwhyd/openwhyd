@@ -581,7 +581,7 @@ function modalRepostBox(trackOrPid /*onPosted*/) {
   // ?pid='+pId; //postData.pId+'&embed='+postData.eId+'&text='+postData.text;
   else if (trackOrPid.eId)
     ['eId', 'title', 'img'].forEach(function (field) {
-      params.push(field + '=' + encodeURIComponent(trackOrPid[field]));
+      params.push(field + '=' + encodeURIComponent(trackOrPid[field] || ''));
     });
   openRemoteDialog(
     url + (params.length ? '?' + params.join('&') : ''),
@@ -800,6 +800,11 @@ window.sharePost = function (pId) {
 
 window.publishPost = function (pId) {
   if (!window.user || !window.user.id) return login();
+  if (!pId || (typeof pId === 'object' && !pId.eId)) {
+    // would request /post/ (or /post?) which responds "BAD REQUEST"
+    console.warn('publishPost: missing pId or eId', pId);
+    return;
+  }
   modalRepostBox(pId, onNewPost); //onRepostComplete
 };
 

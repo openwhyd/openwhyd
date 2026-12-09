@@ -68,6 +68,25 @@ context('Openwhyd', () => {
     cy.get('#btnPlay').should('not.have.class', 'playing');
   });
 
+  it('should allow a user to add a track from the playbar of a track page', function () {
+    // regression test: the playbar's "Add" button used to open a "BAD REQUEST"
+    // dialog on pages of tracks that were not posted yet (e.g. /yt/<id>)
+    const url =
+      'https://github.com/openwhyd/openwhyd/raw/241a6f1025ba601a4f63d730d41690474db6a8c2/public/html/test-resources/sample-15s.mp3';
+    cy.loginAsAdmin();
+    cy.visit(`/fi/${encodeURIComponent(url)}`);
+
+    // should open the playbar after the user clicks on the track
+    cy.get('.post a.thumb').click();
+    cy.get('#btnRepost').should('be.visible').click();
+
+    // should open the dialog to add that track
+    cy.get('.dlgPostBox').should('be.visible');
+    cy.get('.dlgPostBox').should('not.contain', 'BAD REQUEST');
+    cy.get('.dlgPostBox span').contains('Add').click();
+    cy.contains('your tracks'); // notification bar with link to "your tracks"
+  });
+
   it('should allow user to delete a track', function () {
     // requirement: one track should be accessible from the user's stream
     cy.fixture('users.js').then(({ dummy }) => {
