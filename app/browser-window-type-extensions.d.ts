@@ -46,7 +46,9 @@ interface Window {
   loadMore: (params: unknown, callback: () => void) => void;
   BandcampPatchedPlayer: () => unknown;
   toggleLovePost: (postId: string) => void;
-  publishPost: (postId: string) => void;
+  publishPost: (
+    postIdOrTrack: string | { eId: string; title?: string; img?: string },
+  ) => void;
   goToPage: (url: string) => void;
   whydPlayer: WhydPlayer;
 }
