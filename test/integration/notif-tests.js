@@ -140,6 +140,19 @@ describe('notifications', function () {
     await pollUntil(makeNotifChecker(1));
   });
 
+  it('can remove a "love" notification', async () => {
+    await clearAllNotifs();
+    await notifModel.love(USERS[0].id, FAKE_POST);
+    await pollUntil(makeNotifChecker(1));
+    await notifModel.unlove(USERS[0].id, FAKE_POST);
+    await pollUntil(makeNotifChecker(0));
+  });
+
+  it('does not fail when unloving a post whose "love" notification was cleared', async () => {
+    await clearAllNotifs();
+    await notifModel.unlove(USERS[0].id, FAKE_POST); // used to throw "Cannot read properties of null (reading 'lov')"
+  });
+
   it('can add sample notifications', async () => {
     await clearAllNotifs();
     await addAllNotifs();
