@@ -605,6 +605,29 @@ describe(`post api`, function () {
     assert.notEqual(resBody._id, '', '_id should not be empty');
   });
 
+  it('should still display a comment after reloading the track page', async function () {
+    // Given a track that the user commented
+    const { body: postBody } = await api.addPost(jar, post);
+    const pId = postBody._id;
+    const commentText = `comment_${randomString()}`;
+    const { body: added } = await callPostApi({
+      action: 'addComment',
+      pId,
+      text: commentText,
+    });
+    assert(JSON.parse(added)._id, 'comment should have been added');
+
+    // When (re)loading the track's page
+    const { response, body } = await util.promisify(api.getRaw)(
+      jar,
+      `/c/${pId}`,
+    );
+
+    // Then the comment is displayed
+    assert.equal(response.statusCode, 200);
+    assert(body.includes(commentText), 'comment should be in the page');
+  });
+
   describe('`incrPlayCounter` action', () => {
     it('should increase the number of plays of the post', async () => {
       // Given a post with 0 plays

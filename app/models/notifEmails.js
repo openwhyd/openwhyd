@@ -248,7 +248,7 @@ exports.sendMention = async function (mentionedUid, post, comment, cb) {
 
 // 7) "XXX replied to your comment"
 exports.sendCommentReply = async function (post, comment, repliedUid, cb) {
-  const prefs = await getUserPrefs(post.uId);
+  const prefs = await getUserPrefs(repliedUid);
   if (prefs['emRep'] == -1)
     cb && cb({ warn: 'no email notification will be sent (disabled by user)' });
   else
