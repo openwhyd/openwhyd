@@ -88,6 +88,7 @@
     "@cypress/code-coverage": "^3.13.9",
     "@types/express": "^5.0.1",
     "@types/node": "^24.0.0",
+    "@types/supertest": "^7.2.1",
     "@typescript-eslint/eslint-plugin": "^6.7.2",
     "@typescript-eslint/parser": "^6.7.2",
     "approvals": "^6.2.2",

@@ -7,7 +7,7 @@ On openwhyd.org, all authentication is delegated to Auth0. The legacy `POST /log
 ## What already exists
 
 - **Read-only access**: the [Data Export API](./API.md#openwhyd-data-export-api) needs no authentication.
-- **Write access (partial)**: `POST /api/v2/postTrack` (see `app/api-v2/OpenwhydApiV2.js`) accepts an Auth0 JWT access token in the `Authorization` HTTP header (as a bearer token), with audience `${WHYD_URL_PREFIX}/api/v2/`. It is currently the only API v2 endpoint, and it is rate-limited to 1 request / 5 seconds / IP.
+- **Write access (partial)**: `POST /api/v2/postTrack` (see `app/api-v2/OpenwhydApiV2.js`) requires an Auth0 JWT bearer access token with audience `${WHYD_URL_PREFIX}/api/v2/` and the `post:track` scope. A valid token without that scope receives a 403 response. It is currently the only API v2 endpoint, and it is rate-limited to 1 request / 5 seconds / IP.
 
 ## Chosen approach and alternatives considered
 
@@ -20,13 +20,13 @@ Steps for an Openwhyd admin (Auth0 dashboard):
 1. _Applications > Create Application_, type **Native**. Name it after the 3rd-party app.
 2. Set **Allowed Callback URLs** / **Allowed Logout URLs** to the app's custom scheme or app link, e.g. `com.example.app://openwhyd.eu.auth0.com/android/com.example.app/callback`.
 3. Under _Credentials_, keep the _Token Endpoint Authentication Method_ at `None` (public client, no secret is shared).
-4. Under _APIs_, make sure the Openwhyd API v2 (audience `https://openwhyd.org/api/v2/`) is authorized for this application. Define scopes there (e.g. `post:track`) if we want to restrict what the app can do.
+4. Under _APIs_, define the `post:track` scope on Openwhyd API v2 (audience `https://openwhyd.org/api/v2/`) and authorize it for this application.
 5. Enable _Refresh Token Rotation_ and `offline_access`, so the app can keep users logged in.
 6. Share with the developer: Auth0 domain, client ID, and API audience (no secret).
 
-The app then runs the standard flow (e.g. with Auth0.Android / Auth0.swift / AppAuth): `GET /authorize?response_type=code&client_id=…&redirect_uri=…&audience=<API audience>&scope=openid profile offline_access&code_challenge=…&code_challenge_method=S256`, followed by `POST /oauth/token`. The access token is then sent to `/api/v2/*`.
+The app then runs the standard flow (e.g. with Auth0.Android / Auth0.swift / AppAuth): `GET /authorize?response_type=code&client_id=…&redirect_uri=…&audience=<API audience>&scope=openid profile offline_access post:track&code_challenge=…&code_challenge_method=S256`, followed by `POST /oauth/token`. The access token is then sent to `/api/v2/*`.
 
-Server-side work: add more `/api/v2/*` endpoints (e.g. delete track, list own tracks, edit profile), reusing `getUserFromAuthorizationHeader`; optionally check scopes with `requiredScopes` from `express-oauth2-jwt-bearer`.
+Server-side work: add more `/api/v2/*` endpoints (e.g. delete track, list own tracks, edit profile), reusing `getUserFromAuthorizationHeader` with the appropriate required scope.
 
 Pros: standard, secure, revocable per app, no credential handling by the app. Cons: one admin action per 3rd-party app; scope of API v2 is currently small.
 
