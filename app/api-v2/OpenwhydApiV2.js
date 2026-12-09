@@ -2,7 +2,11 @@
 
 const assert = require('assert');
 const { Ajv } = require('ajv');
-const { auth } = require('express-oauth2-jwt-bearer'); // to check Authorization Bearer tokens
+const {
+  auth,
+  requiredScopes,
+  InsufficientScopeError,
+} = require('express-oauth2-jwt-bearer');
 const { rateLimit } = require('express-rate-limit');
 
 const { getUserIdFromOidcUser } = require('../lib/auth0/index.js');
@@ -61,15 +65,28 @@ exports.injectOpenwhydAPIV2 = (app, authParams, features) => {
    * Read the JWT Access Token from the Authorization header and return the corresponding user, if valid.
    * @param {import('express').Request} request
    * @param {import('express').Response} response
-   * @throws {ErrorWithStatusCode} if token is invalid
+   * @param {string} requiredScope
+   * @throws {ErrorWithStatusCode} if token is invalid or lacks the required scope
    */
-  async function getUserFromAuthorizationHeader(request, response) {
+  async function getUserFromAuthorizationHeader(
+    request,
+    response,
+    requiredScope,
+  ) {
     // Call the auth middleware programmatically to check the access token, and intercept errors
     // (e.g. InvalidTokenError), so they can be handled by caller, instead of by Express.
     await new Promise((resolve, reject) =>
       useAuth(request, response, (err) =>
         err ? reject(new ErrorWithStatusCode(401, err.message)) : resolve(),
       ),
+    );
+    await new Promise((resolve, reject) =>
+      requiredScopes(requiredScope)(request, response, (err) => {
+        if (err instanceof InsufficientScopeError)
+          return reject(new ErrorWithStatusCode(403, err.message));
+        if (err) return reject(err);
+        resolve(null);
+      }),
     );
     // Successful requests will have the following properties added to them:
     // - auth.token: The raw JWT token.
@@ -94,7 +111,11 @@ exports.injectOpenwhydAPIV2 = (app, authParams, features) => {
   app.post('/api/v2/postTrack', rateLimiter, async (request, response) => {
     try {
       console.log(`/api/v2/postTrack`);
-      const user = await getUserFromAuthorizationHeader(request, response); // may throws a 401 error
+      const user = await getUserFromAuthorizationHeader(
+        request,
+        response,
+        'post:track',
+      );
 
       const postTrackRequest = validatePostTrackRequest(request.body);
       console.log(`/api/v2/postTrack req:`, JSON.stringify(postTrackRequest));
