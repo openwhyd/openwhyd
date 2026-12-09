@@ -186,7 +186,7 @@ exports.renderWhydFrame = function (html, params) {
       "    <link href='//fonts.googleapis.com/css?family=Varela' rel='stylesheet' type='text/css'>",
       '    <link rel="search" type="application/opensearchdescription+xml" title="Whyd" href="' +
         config.urlPrefix +
-        '/html/opensearch.xml">', // http://www.gravitywell.co.uk/blog/post/allow-google-chrome-and-other-browsers-to-search-your-site-directly-from-the-address-bar
+        '/html/opensearch.xml">', // https://www.gravitywell.co.uk/blog/post/allow-google-chrome-and-other-browsers-to-search-your-site-directly-from-the-address-bar
       '    <link rel="chrome-webstore-item" href="https://chrome.google.com/webstore/detail/foohaghobcolamikniehcnnijdjehfjk">', // https://developers.google.com/chrome/web-store/docs/inline_installation?hl=fr
     ])
     .concat(exports.makeAnalyticsHeading(params.loggedUser));
@@ -229,10 +229,6 @@ exports.renderWhydFrame = function (html, params) {
   if (!params.loggedUser || !params.loggedUser.id)
     params.bodyClass = (params.bodyClass || '') + ' visitor';
 
-  const YOUTUBE_API_KEY = isProduction
-    ? 'AIzaSyBAJTMmfL1dcLWil8l-rAQgpENVQ_bZ54Q' // associated to google project "openwhyd-2", see https://github.com/openwhyd/openwhyd/issues/262
-    : 'AIzaSyBzqb519R--gKZ9cXgbqE5bMM85yNTXJfo'; // associated to google project "openwhyd-dev"
-
   out = out.concat([
     '  </head>',
     '  <body class="' + (params.bodyClass || '') + '">',
@@ -242,7 +238,6 @@ exports.renderWhydFrame = function (html, params) {
 
     'var DEEZER_APP_ID = 190482;',
     'var DEEZER_CHANNEL_URL = window.location.href.substr(0, window.location.href.indexOf("/", 10)) + "/html/channel.html";',
-    'var YOUTUBE_API_KEY = "' + YOUTUBE_API_KEY + '";',
     'var JAMENDO_CLIENT_ID = "2c9a11b9";',
     '</script>',
     // TODO: move credentials to makeAnalyticsHeading()

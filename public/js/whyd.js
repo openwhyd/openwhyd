@@ -8,7 +8,17 @@ const urlDomain = urlPrefix.split('//').pop();
 
 window.goToPage = function (url) {
   console.warn('goToPage without ajaxify', url); // indicates that ajaxify is not active yet
-  window.location.href = url || window.location.href;
+  const target = url || window.location.href;
+  try {
+    const parsed = new URL(target, window.location.origin);
+    if (parsed.origin === window.location.origin) {
+      window.location.href = parsed.href;
+    } else {
+      console.warn('goToPage: blocked navigation to external origin:', target);
+    }
+  } catch (e) {
+    // invalid URL, do not navigate
+  }
 };
 
 // prevents bug in firefox 3
@@ -378,7 +388,11 @@ const RE_MENTION = /@\[([^\]]*)\]\(user:([^)]*)\)/gi;
 const regexUrl2 = /(\b(https?|ftp|file):\/\/([^/\s]*)[^\s]*)/gi;
 
 function replaceURLWithHTMLLinks(text) {
-  return String(text || '').replace(regexUrl2, "<a href='$1'>$3...</a>");
+  return String(text || '').replace(
+    regexUrl2,
+    (_, url, __, domain) =>
+      `<a href="${url.replaceAll('"', '&quot;').replaceAll("'", '&#039;')}">${domain}...</a>`,
+  );
 }
 
 function _renderCommentText(str) {
@@ -567,7 +581,7 @@ function modalRepostBox(trackOrPid /*onPosted*/) {
   // ?pid='+pId; //postData.pId+'&embed='+postData.eId+'&text='+postData.text;
   else if (trackOrPid.eId)
     ['eId', 'title', 'img'].forEach(function (field) {
-      params.push(field + '=' + encodeURIComponent(trackOrPid[field]));
+      params.push(field + '=' + encodeURIComponent(trackOrPid[field] || ''));
     });
   openRemoteDialog(
     url + (params.length ? '?' + params.join('&') : ''),
@@ -747,18 +761,7 @@ window.sharePost = function (pId) {
       '<div id="sharepopin-overlay"></div>',
       '<div id="sharePopin">',
       '<div class="pointe"></div>',
-      '<div class="sharing">',
-      '<iframe class="twitter-share-button twitter-count-horizontal" src="//platform.twitter.com/widgets/tweet_button.1347008535.html#_=1347354227175&amp;count=horizontal&amp;id=twitter-widget-0&amp;lang=en&amp;size=m&amp;text=' +
-        encodeURIComponent('♫ ' + post.name /*+ " " + postUrl*/) +
-        '&amp;url=' +
-        encodeURIComponent(postUrl) +
-        '&amp;via=open_whyd&amp;original_referer=' +
-        encodeURIComponent(window.location.href) +
-        '" title="Twitter Tweet Button" data-twttr-rendered="true" allowtransparency="true" frameborder="0" scrolling="no"></iframe>',
-      '<iframe class="fblikeBtn" src="//www.facebook.com/plugins/like.php?href=' +
-        encodeURIComponent(postUrl) +
-        '&amp;layout=button_count&amp;show_faces=false&amp;width=100&amp;action=like&amp;font&amp;colorscheme=light&amp;height=21&amp;appId=169250156435902" scrolling="no" frameborder="0" allowTransparency="true"></iframe>',
-      '</div>',
+      '<div class="sharing"></div>',
       '<p>Permalink</p>',
       '<input type="text" value="' +
         postUrl +
@@ -797,6 +800,11 @@ window.sharePost = function (pId) {
 
 window.publishPost = function (pId) {
   if (!window.user || !window.user.id) return login();
+  if (!pId || (typeof pId === 'object' && !pId.eId)) {
+    // would request /post/ (or /post?) which responds "BAD REQUEST"
+    console.warn('publishPost: missing pId or eId', pId);
+    return;
+  }
   modalRepostBox(pId, onNewPost); //onRepostComplete
 };
 

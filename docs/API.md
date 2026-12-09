@@ -24,6 +24,7 @@ This API can be used by anyone, without authentication, to download:
 - a user's list of posts; (e.g. https://openwhyd.org/adrien)
 - a user's list of playlists (e.g. https://openwhyd.org/adrien/playlists)
 - a playlist; (e.g. https://openwhyd.org/adrien/playlist/61)
+- as user's feed/stream, based on who they follow (e.g. https://openwhyd.org/stream?id=4d94501d1f78ac091dbc9b4d)
 - or "hot tracks". (e.g. https://openwhyd.org/hot/electro)
 
 The list of tracks can be downloaded in several formats:
@@ -121,6 +122,8 @@ The goal of the User API is to allow users to interact with their Openwhyd accou
 It can be used to read and update lists of tracks associated to the authenticated user.
 
 In order to allow this, a session must be initiated on Openwhyd's API, by providing the user's email and password. When a session is initiated properly, a cookie will be returned. This cookie will be required for the following API requests. If you want to know more about the authentication flow, read [legacy-login-flow.md](./legacy-login-flow.md).
+
+> Note: on openwhyd.org, authentication is delegated to Auth0, so this legacy session flow is not available there. Native / 3rd-party apps should read [native-clients-auth.md](./native-clients-auth.md).
 
 > Note: an API client for Node.js was written to handle the session-based authentication. It can be installed using [`npm install openwhyd-api-client`](https://www.npmjs.com/package/openwhyd-api-client).
 
@@ -252,12 +255,10 @@ Response: (JSON)
 - **twTok**: last session token received from connecting to Twitter
 - **twSec**: last session secret received from connecting to Twitter
 - lastFm: (object)
-
   - name: username of the user's connected last.fm account
   - sk: session key provided by last.fm (used for last.fm api requests)
 
 - lnk: (object) links to the following websites / social networks of the user (for openwhyd profile):
-
   - fb: facebook profile
   - igrm: instagram handle
   - sc: soundcloud handle
@@ -266,11 +267,9 @@ Response: (JSON)
   - home: home page
 
 - ~onb: (object) onboarding data~
-
   - ~tags: (array) list of genre tags (e.g. "Rock") that the user selected~
 
 - pl: (array) list of user's playlist
-
   - id: number of the playlist (counting from 0 to ...)
   - name: (string)
   - url: (string)
@@ -356,7 +355,6 @@ Response: (JSON hierarchy)
 Returns a list of matching:
 
 - tracks posted by (in the following order):
-
   - the logged in user
   - followed users
   - other users
@@ -460,12 +458,10 @@ _Parameters:_
 - **text** : (string, optional) comment of the track
 - **img :** (string, optional) url of the image representing the track
 - **pl:** (object, optional), fields:
-
   - **id:** (int) number (starting at 0) of the user's playlist in which this track is posted. if set to **"create"**, a new playlist is created.
   - **name:** (string) name of the user's playlist in which this track is posted
 
 - **src** : (object, optional) describes where this track was found. fields:
-
   - **id: **(string) url of the website/page where the track was found
   - **name: **(string) name of the website/page where the track was found
 

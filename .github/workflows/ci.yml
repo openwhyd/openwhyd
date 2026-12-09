@@ -134,8 +134,7 @@ jobs:
           - 27117:27017
     steps:
       - uses: actions/checkout@v4
-      - name: Install GraphicsMagick
-        run: sudo apt-get update && sudo apt-get install -y graphicsmagick
+      - uses: ./.github/actions/install-graphicsmagick
       - uses: actions/setup-node@v3
         with:
           node-version-file: '.nvmrc'
@@ -193,13 +192,17 @@ jobs:
     steps:
       # to avoid browserVersion mismatch, cf https://github.com/cypress-io/github-action/issues/518#issuecomment-1210979047
       - uses: browser-actions/setup-chrome@v1
+        with:
+          # default is "latest" (bleeding-edge Chromium snapshot), which can break Cypress,
+          # e.g. "Error: * is not a valid URL" with Chromium 158.0.8120.0 and Cypress 14.5.4
+          # => pinned to 157, as Chrome 158 (stable since 2026-11) still breaks Cypress 15.21.1 the same way
+          chrome-version: 157
       - run: |
           echo "Chrome version: $(chrome --version)"
           echo "BROWSER_PATH=$(which chrome)" >> $GITHUB_ENV
 
       - uses: actions/checkout@v4
-      - name: Install GraphicsMagick
-        run: sudo apt-get update && sudo apt-get install -y graphicsmagick
+      - uses: ./.github/actions/install-graphicsmagick
       - uses: actions/setup-node@v3
         with:
           node-version: '${{ steps.nvmrc.outputs.node_version }}'
@@ -209,7 +212,7 @@ jobs:
           env-file: env-vars-testing.conf
       - run: npm ci --prefer-offline --no-audit
       - name: Run Cypress tests against Openwhyd server
-        uses: cypress-io/github-action@v6.5.0
+        uses: cypress-io/github-action@c541a95ea92d9239347a2355f2e895cd4b3f8060 # v7.4.6 (>= 7.4.4 required: older versions use got@11, whose wait-on retries crash on Node 24)
         with:
           start: npm run start:coverage --mongoDbDatabase openwhyd_test
           wait-on: 'http://localhost:8080'
@@ -264,13 +267,17 @@ jobs:
     steps:
       # to avoid browserVersion mismatch, cf https://github.com/cypress-io/github-action/issues/518#issuecomment-1210979047
       - uses: browser-actions/setup-chrome@v1
+        with:
+          # default is "latest" (bleeding-edge Chromium snapshot), which can break Cypress,
+          # e.g. "Error: * is not a valid URL" with Chromium 158.0.8120.0 and Cypress 14.5.4
+          # => pinned to 157, as Chrome 158 (stable since 2026-11) still breaks Cypress 15.21.1 the same way
+          chrome-version: 157
       - run: |
           echo "Chrome version: $(chrome --version)"
           echo "BROWSER_PATH=$(which chrome)" >> $GITHUB_ENV
 
       - uses: actions/checkout@v4
-      - name: Install GraphicsMagick
-        run: sudo apt-get update && sudo apt-get install -y graphicsmagick
+      - uses: ./.github/actions/install-graphicsmagick
       - uses: actions/setup-node@v3
         with:
           node-version: '${{ steps.nvmrc.outputs.node_version }}'
@@ -280,7 +287,7 @@ jobs:
           env-file: env-vars-testing.conf
       - run: npm ci --prefer-offline --no-audit
       - name: Run Cypress tests against Openwhyd server
-        uses: cypress-io/github-action@v6.5.0
+        uses: cypress-io/github-action@c541a95ea92d9239347a2355f2e895cd4b3f8060 # v7.4.6 (>= 7.4.4 required: older versions use got@11, whose wait-on retries crash on Node 24)
         with:
           start: npm run start:coverage --mongoDbDatabase openwhyd_test
           wait-on: 'http://localhost:8080'
@@ -368,6 +375,8 @@ jobs:
       - third-party-tests
     if: "!contains(github.event.head_commit.message, '[skip ci]')"
     runs-on: ubuntu-24.04
+    outputs:
+      released: ${{ steps.create_docker_tags.outputs.released }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -377,21 +386,67 @@ jobs:
         with:
           node-version-file: '.nvmrc'
           cache: 'npm'
+      - name: Get latest version before release
+        id: version_before
+        run: echo "version=$(git ls-remote --tags --refs origin | sed 's|.*refs/tags/||' | sort -V | tail -1)" >> $GITHUB_OUTPUT
       - run: make release
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
       - name: Create Docker tags
         id: create_docker_tags
+        env:
+          VERSION_BEFORE: ${{ steps.version_before.outputs.version }}
         run: |
+          echo "sha=$(git rev-parse HEAD)" >> $GITHUB_OUTPUT
           echo "tags=latest,$(git tag -l --sort=-v:refname | head -1 | cut -c 2-)" >> $GITHUB_OUTPUT
+          # "released" is true only if semantic-release created a new version (i.e. a new tag) during this run
+          echo "released=$([ "$(git tag -l --sort=-v:refname | head -1)" != "$VERSION_BEFORE" ] && echo true || echo false)" >> $GITHUB_OUTPUT
           # from https://github.com/jerray/publish-docker-action/issues/11#issuecomment-607077257
       - name: Publish to Docker Hub registry
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && steps.create_docker_tags.outputs.released == 'true'
         uses: jerray/publish-docker-action@v1.0.5
         with:
           username: ${{ secrets.DOCKER_HUB_USERNAME }}
           password: ${{ secrets.DOCKER_HUB_ACCESS_TOKEN }}
           tags: ${{ steps.create_docker_tags.outputs.tags }}
+          build_args: GIT_COMMIT_SHA=${{ steps.create_docker_tags.outputs.sha }}
+
+  deploy:
+    # Pulls the image published by the "release" job and restarts the "web" service on the VPS.
+    # The SSH key is restricted on the server (authorized_keys "command=..."), so this job can only trigger that redeploy.
+    name: Deploy to VPS
+    needs: release
+    # same condition as the "Publish to Docker Hub registry" step above: only deploy a new version, never from a pull request
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.release.outputs.released == 'true'
+    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    environment: production # secrets below are defined in this GitHub environment
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false # let a running deployment finish
+    steps:
+      - name: Configure SSH
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: Deploy
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        # the command to run (docker compose pull + up) is enforced by the server, per the key's authorized_keys entry
+        run: ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes deploy@"$VPS_HOST"
+      - name: Smoke test
+        env:
+          # set the repository/environment variable SMOKE_TEST_URL to https://openwhyd.org/ once DNS points to the VPS
+          SMOKE_TEST_URL: ${{ vars.SMOKE_TEST_URL }}
+        run: |
+          curl --fail --silent --show-error \
+            --retry 15 --retry-delay 6 --retry-all-errors \
+            --output /dev/null "$SMOKE_TEST_URL"
 
   docker:
     # To publish the Docker image from here, see https://github.com/openwhyd/openwhyd/pull/308/commits/1eacaa98885789642ba0073c9bb4d822021f0d95#diff-12a86cef0c4707531fdbabac3e38cb2aR36

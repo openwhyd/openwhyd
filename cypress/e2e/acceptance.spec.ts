@@ -39,7 +39,7 @@ context('Openwhyd', () => {
     cy.url().should('include', track.eId);
 
     // should display the name of the track
-    cy.get(`a.btnRepost[href*="${track.name}"]`).should('exist');
+    cy.get(`h2`).should('have.text', track.name);
 
     // should open a dialog after clicking on the "Add to" button
     cy.contains('Add to').click(); //$('a.btnRepost').click();
@@ -66,6 +66,25 @@ context('Openwhyd', () => {
     // should pause the track when the user clicks on the play/pause button
     cy.get('#btnPlay').click();
     cy.get('#btnPlay').should('not.have.class', 'playing');
+  });
+
+  it('should allow a user to add a track from the playbar of a track page', function () {
+    // regression test: the playbar's "Add" button used to open a "BAD REQUEST"
+    // dialog on pages of tracks that were not posted yet (e.g. /yt/<id>)
+    const url =
+      'https://github.com/openwhyd/openwhyd/raw/241a6f1025ba601a4f63d730d41690474db6a8c2/public/html/test-resources/sample-15s.mp3';
+    cy.loginAsAdmin();
+    cy.visit(`/fi/${encodeURIComponent(url)}`);
+
+    // should open the playbar after the user clicks on the track
+    cy.get('.post a.thumb').click();
+    cy.get('#btnRepost').should('be.visible').click();
+
+    // should open the dialog to add that track
+    cy.get('.dlgPostBox').should('be.visible');
+    cy.get('.dlgPostBox').should('not.contain', 'BAD REQUEST');
+    cy.get('.dlgPostBox span').contains('Add').click();
+    cy.contains('your tracks'); // notification bar with link to "your tracks"
   });
 
   it('should allow user to delete a track', function () {

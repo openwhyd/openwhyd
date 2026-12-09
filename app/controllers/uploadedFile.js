@@ -1,4 +1,5 @@
 const fs = require('fs');
+const path = require('path');
 const config = require('../models/config.js');
 const postModel = require('../models/post.js');
 const { isObjectId } = require('../models/mongodb.js');
@@ -39,6 +40,11 @@ for (const i in dirsToCreate)
     //console.log("Did not create directory:", dirsToCreate[i]);
   }
 
+// files can only be read, moved or deleted from these directories
+const userDataDirs = dirsToCreate.map((dir) => path.resolve(dir) + path.sep);
+// files can only be moved from this directory (i.e. freshly uploaded files)
+const uploadDirs = [path.resolve(exports.config.uploadPath) + path.sep];
+
 exports.getPlaylistImagePath = ({ uId, id }) =>
   exports.config.uPlaylistDir + '/' + uId + '_' + id;
 
@@ -63,55 +69,126 @@ exports.cleanFilePath = function (filepath) {
   return filepath.replace(exports.config.whydPath, '');
 };
 
-exports.actualFilePath = function (filepath) {
-  if (!filepath || filepath.indexOf(exports.config.whydPath) == 0)
-    return filepath;
-  else
-    return (filepath =
-      exports.config.whydPath + (filepath[0] != '/' ? '/' : '') + filepath);
+/**
+ * @param {string} filepath
+ * @param {string[]} [allowedDirs] absolute paths, ending with a path separator
+ * @returns {string} the resolved absolute path of the file
+ * @throws if the file is not located in one of the allowed directories
+ */
+exports.actualFilePath = function (filepath, allowedDirs = userDataDirs) {
+  if (typeof filepath !== 'string' || !filepath)
+    throw new Error(`invalid file path: ${filepath}`);
+  const actualPath =
+    filepath.indexOf(exports.config.whydPath) === 0
+      ? filepath
+      : exports.config.whydPath + (filepath[0] != '/' ? '/' : '') + filepath;
+  const resolvedPath = path.resolve(actualPath);
+  if (!allowedDirs.some((dir) => resolvedPath.startsWith(dir)))
+    throw new Error(`file path is not in an allowed directory: ${filepath}`);
+  return resolvedPath;
 };
 
-exports.deleteFile = function (_filepath) {
+exports.deleteFile = async function (_filepath) {
   const filepath = exports.actualFilePath(_filepath);
   console.log('deleting ' + filepath);
   return fs.promises.unlink(filepath);
 };
 
-exports.renameTo = function (filename, toFilename, callback) {
-  //console.log("uploadedFile.renameTo", filename, toFilename);
-  function error(e) {
-    if (callback) callback();
-    console.trace('renameTo ERROR:', e);
-  }
-  if (!filename || !toFilename)
-    return error(
-      'invalid filename or toFilename: ' + filename + ', ' + toFilename,
-    );
+/**
+ * Returns the name to give to a file uploaded by a given user, so that we can
+ * check later that it is only used/manipulated by that user.
+ * @param {string} uploaderId
+ * @param {string} filename
+ */
+exports.makeUploadedFileName = (uploaderId, filename) =>
+  `${uploaderId}_${path.basename(filename)}`;
+
+/**
+ * @param {string} uploaderId
+ * @param {string} filepath
+ * @returns {boolean} true if the file is located in the upload directory, and was uploaded by that user
+ */
+exports.isUploadedBy = function (uploaderId, filepath) {
+  if (typeof uploaderId !== 'string' || !uploaderId) return false;
   try {
-    const actualFilename = exports.actualFilePath(filename);
+    const actualPath = exports.actualFilePath(filepath, uploadDirs);
+    return path.basename(actualPath).startsWith(`${uploaderId}_`);
+  } catch (err) {
+    return false;
+  }
+};
+
+/**
+ * Moves a freshly uploaded file (must be in the upload directory, and uploaded by `uploaderId`) to a user data directory.
+ * If the rename fails, the original file will be deleted to avoid leaving it behind.
+ * @param {string} filename
+ * @param {string} toFilename
+ * @param {string} uploaderId - id of the user who is moving the file => must be the one who uploaded it
+ * @param {(err: Error|null, newFilename?: string) => void} callback
+ */
+exports.renameTo = function (filename, toFilename, uploaderId, callback) {
+  function error(e) {
+    console.error(
+      `[uploadedFile] renameTo ERROR: ${e?.message ?? e} (from: ${filename}, to: ${toFilename}, uId: ${uploaderId})`,
+    );
+    if (callback) callback(e instanceof Error ? e : new Error(e));
+  }
+  if (!filename || !toFilename) {
+    error('invalid filename or toFilename');
+    return;
+  }
+  if (!exports.isUploadedBy(uploaderId, filename)) {
+    error('file was not uploaded by this user'); // and don't delete it!
+    return;
+  }
+  try {
+    const actualFilename = exports.actualFilePath(filename, uploadDirs);
     const actualToFilename = exports.actualFilePath(toFilename);
+    if (actualFilename === actualToFilename) {
+      console.warn('SKIP renaming/moving file to itself:', actualFilename);
+      callback?.(null, toFilename);
+      return;
+    }
     console.log('renaming/moving', actualFilename, 'to', actualToFilename);
-    fs.rename(actualFilename, actualToFilename, function () {
-      callback && callback(toFilename);
+
+    // Copy+delete instead of rename, so it works across different filesystems too
+    fs.copyFile(actualFilename, actualToFilename, (err) => {
+      if (err) error(err);
+      else callback?.(null, toFilename);
+      // in both cases, don't leave the uploaded file behind
+      exports.deleteFile(actualFilename).catch(() => {});
     });
   } catch (e) {
     error(e);
   }
 };
 
-exports.moveTo = function (filename, toPath, callback) {
-  //console.log("uploadedFile.moveTo", filename, toPath);
+/**
+ * @param {string} filename
+ * @param {string} toPath
+ * @param {string} uploaderId - id of the user who is moving the file => must be the one who uploaded it
+ * @param {(err: Error|null, newFilename?: string) => void} callback
+ */
+exports.moveTo = function (filename, toPath, uploaderId, callback) {
   if (!filename || !toPath) {
-    if (callback) callback();
-    console.log(
-      'ERROR: invalid filename or toPath: ' + filename + ', ' + toPath,
+    console.error(
+      `[uploadedFile] moveTo ERROR: invalid filename or toPath: ${filename}, ${toPath}`,
     );
+    callback?.(new Error(`invalid filename or toPath`));
     return filename;
   }
-  const newFilename = toPath + '/' + filename.split('/').pop();
-  exports.renameTo(filename, newFilename, callback);
+  const newFilename = exports.getMovedFilePath(filename, toPath);
+  exports.renameTo(filename, newFilename, uploaderId, callback);
   return newFilename;
 };
+
+/**
+ * @param {string} filename
+ * @param {string} toPath
+ * @returns {string} the path that `filename` will have after being moved to `toPath` by `moveTo()`
+ */
+exports.getMovedFilePath = (filename, toPath) =>
+  toPath + '/' + filename.split('/').pop();
 
 exports.controller = async function (request, reqParams, response) {
   function renderNoImage() {

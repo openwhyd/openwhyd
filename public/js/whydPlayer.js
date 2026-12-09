@@ -197,23 +197,23 @@ function WhydPlayer() {
       wasPlaying = false;
     const updateFocusState = () => {
       const hasFocus = document.hasFocus();
-      //console.log('updateFocusState', hadFocus, '->', hasFocus);
       if (hasFocus !== hadFocus) {
         if (!hasFocus) {
           // user just left Openwhyd => page lost focus
           wasPlaying = isPlaying;
-          if (isPlaying) window.playem.pause();
+          // if (isPlaying) window.playem.pause();
         } else if (hasFocus) {
           // user just came back to Openwhyd
           if (wasPlaying) {
-            window.playem.resume();
-            window.showMessage &&
+            // window.playem.resume();
+            if (window.showMessage) {
               window.showMessage(
-                'Want to play music in the background?' +
-                  ' Please install <a href="https://openwhyd.org/download"' +
+                'Your web browser may prevent some tracks from playing in the background.' +
+                  ' For a better experience, consider installing <a href="https://openwhyd.org/download"' +
                   ' target="_blank">Openwhyd Desktop App</a> 👌',
-                true,
+                false,
               );
+            }
           }
         }
         hadFocus = hasFocus;
@@ -716,8 +716,20 @@ function WhydPlayer() {
         window.toggleLovePost(currentTrack.metadata.post.dataset.pid);
     },
     repost: function () {
-      if (currentTrack.metadata)
-        window.publishPost(currentTrack.metadata.post.dataset.pid);
+      const post = currentTrack?.metadata?.post;
+      if (!post) return;
+      const pid = post.dataset.pid;
+      if (pid) {
+        window.publishPost(pid);
+        return;
+      }
+      // track was not posted yet (e.g. on a /yt/<id> page) => add it by eId
+      const $post = $(post);
+      window.publishPost({
+        eId: $post.find('.thumb').attr('data-eid'),
+        title: $post.find('h2 a').first().text(),
+        img: $post.find('.thumb img').first().attr('src'),
+      });
     },
     comment: function () {
       if (currentTrack.metadata)

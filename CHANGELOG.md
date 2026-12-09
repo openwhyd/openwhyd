@@ -1,3 +1,357 @@
+## [1.65.11](https://github.com/openwhyd/openwhyd/compare/v1.65.10...v1.65.11) (2026-12-09)
+
+
+### Bug Fixes
+
+* **post:** "Bad Request" when adding a not-yet-posted track from the playbar ([#1012](https://github.com/openwhyd/openwhyd/issues/1012)) ([20570ce](https://github.com/openwhyd/openwhyd/commit/20570ce415c9be91588ded225aa7939ccde57187))
+
+## [1.65.10](https://github.com/openwhyd/openwhyd/compare/v1.65.9...v1.65.10) (2026-12-08)
+
+
+### Bug Fixes
+
+* **youtube:** stretch the video in fullscreen mode when playing from openwhyd.org ([#1010](https://github.com/openwhyd/openwhyd/issues/1010)) ([ecd4fb3](https://github.com/openwhyd/openwhyd/commit/ecd4fb31e1ca7c6319ee8f68b972a1200aa732b7))
+
+## [1.65.9](https://github.com/openwhyd/openwhyd/compare/v1.65.8...v1.65.9) (2026-12-07)
+
+
+### Bug Fixes
+
+* **deps:** bump nodejs to 26.14 + delete `.augment/` ([#1009](https://github.com/openwhyd/openwhyd/issues/1009)) ([eaa6ea6](https://github.com/openwhyd/openwhyd/commit/eaa6ea6be5e4abb61d578a4b12c55436b5651749))
+
+## [1.65.8](https://github.com/openwhyd/openwhyd/compare/v1.65.7...v1.65.8) (2026-12-04)
+
+
+### Bug Fixes
+
+* **youtube:** play videos from openwhyd.org, fall back to CloudFront iframe, log real error codes ([#1007](https://github.com/openwhyd/openwhyd/issues/1007)) ([ff88ecb](https://github.com/openwhyd/openwhyd/commit/ff88ecbf07f91c551cbc59488241b43e094f3706))
+
+## [1.65.7](https://github.com/openwhyd/openwhyd/compare/v1.65.6...v1.65.7) (2026-11-25)
+
+
+### Bug Fixes
+
+* **upload:** image ownership checks, generic API errors, less error log noise ([#1005](https://github.com/openwhyd/openwhyd/issues/1005)) ([563c685](https://github.com/openwhyd/openwhyd/commit/563c685f5ab57b206074abfcd0f22dfa4eab88dd))
+
+## [1.65.6](https://github.com/openwhyd/openwhyd/compare/v1.65.5...v1.65.6) (2026-11-15)
+
+
+### Bug Fixes
+
+* **socials:** remove facebook and twitter integrations + use HTTPS links + repair AVA approval tests ([#1004](https://github.com/openwhyd/openwhyd/issues/1004)) ([aaad062](https://github.com/openwhyd/openwhyd/commit/aaad062df862cf4989a517c8204ab8f97a7e8955))
+
+## [1.65.5](https://github.com/openwhyd/openwhyd/compare/v1.65.4...v1.65.5) (2026-11-15)
+
+
+### Bug Fixes
+
+* **upload:** support user directories across different filesystems ([#1003](https://github.com/openwhyd/openwhyd/issues/1003)) ([dd030b1](https://github.com/openwhyd/openwhyd/commit/dd030b1220d774a8c70f8442a7fc54b61bd867a1))
+
+## [1.65.4](https://github.com/openwhyd/openwhyd/compare/v1.65.3...v1.65.4) (2026-11-15)
+
+
+### Bug Fixes
+
+* **upload:** report errors + cleanup when moving a file failed ([#1000](https://github.com/openwhyd/openwhyd/issues/1000)) ([010a0c3](https://github.com/openwhyd/openwhyd/commit/010a0c3f54d40a95be4b0c0cfd74c27119336d70))
+
+## [1.65.3](https://github.com/openwhyd/openwhyd/compare/v1.65.2...v1.65.3) (2026-11-14)
+
+
+### Bug Fixes
+
+* **deps:** upgrade node.js to v26.13.1 + add `make test-e2e-in-docker` ([#999](https://github.com/openwhyd/openwhyd/issues/999)) ([afd2dc2](https://github.com/openwhyd/openwhyd/commit/afd2dc2f075b6d1655c5dfc5b9bd0630f3453eff))
+
+## [1.65.2](https://github.com/openwhyd/openwhyd/compare/v1.65.1...v1.65.2) (2026-11-13)
+
+
+### Bug Fixes
+
+* **API:** Prevent user info requests from crashing the server ([#998](https://github.com/openwhyd/openwhyd/issues/998)) ([6d4dc1e](https://github.com/openwhyd/openwhyd/commit/6d4dc1ea2249a31c965f308db40053cced5b223e))
+
+## [1.65.1](https://github.com/openwhyd/openwhyd/compare/v1.65.0...v1.65.1) (2026-11-05)
+
+
+### Bug Fixes
+
+* **security:** prevent NoSQL injection in POST /api/user ([ed0ff37](https://github.com/openwhyd/openwhyd/commit/ed0ff371daf4400e22baed10b6970b65209400aa))
+
+# [1.65.0](https://github.com/openwhyd/openwhyd/compare/v1.64.37...v1.65.0) (2026-11-03)
+
+
+### Features
+
+* **security:** disable email update ([#993](https://github.com/openwhyd/openwhyd/issues/993)) ([bc1db5e](https://github.com/openwhyd/openwhyd/commit/bc1db5e5b4adc02d78c54f6f3fb117e3e914e9e3))
+
+## [1.64.37](https://github.com/openwhyd/openwhyd/compare/v1.64.36...v1.64.37) (2026-11-02)
+
+
+### Bug Fixes
+
+* **web:** let web browser users (try to) play tracks in the background ([#992](https://github.com/openwhyd/openwhyd/issues/992)) ([4bfeb11](https://github.com/openwhyd/openwhyd/commit/4bfeb1109f250006e67c593c1c5bcb089b2d0a66))
+
+## [1.64.36](https://github.com/openwhyd/openwhyd/compare/v1.64.35...v1.64.36) (2026-11-02)
+
+
+### Bug Fixes
+
+* **deps:** override vulnerable transitive dependencies (ws, qs, js-yaml, uuid) ([#991](https://github.com/openwhyd/openwhyd/issues/991)) ([b4b2481](https://github.com/openwhyd/openwhyd/commit/b4b24819579232d2be0720053e2f3efdd099761b))
+
+## [1.64.35](https://github.com/openwhyd/openwhyd/compare/v1.64.34...v1.64.35) (2026-11-02)
+
+
+### Bug Fixes
+
+* **deps:** update dependencies within semver ranges and fix vulnerabilities ([#987](https://github.com/openwhyd/openwhyd/issues/987)) ([f2e5dda](https://github.com/openwhyd/openwhyd/commit/f2e5ddaa01902af7b944680ad6b53ddcbcc1e2a2))
+
+## [1.64.34](https://github.com/openwhyd/openwhyd/compare/v1.64.33...v1.64.34) (2026-11-02)
+
+
+### Bug Fixes
+
+* **deps:** Upgrade Node.js to v26.13.0 ([#986](https://github.com/openwhyd/openwhyd/issues/986)) ([1ed79ab](https://github.com/openwhyd/openwhyd/commit/1ed79ab8cdaa5d7a5ff82c067a7f74d302844393))
+
+## [1.64.33](https://github.com/openwhyd/openwhyd/compare/v1.64.32...v1.64.33) (2026-11-01)
+
+
+### Bug Fixes
+
+* openwhyd.org is now hosted on OVHcloud => update refs to hosting, nginx, pm2, wait-on ([#967](https://github.com/openwhyd/openwhyd/issues/967)) ([c365b19](https://github.com/openwhyd/openwhyd/commit/c365b1948c14ba47abadff1c5284e7f1e742a5ae)), closes [/github.com/openwhyd/openwhyd/pull/967#discussion_r4435222972](https://github.com//github.com/openwhyd/openwhyd/pull/967/issues/discussion_r4435222972) [/github.com/openwhyd/openwhyd/pull/967#discussion_r4435231902](https://github.com//github.com/openwhyd/openwhyd/pull/967/issues/discussion_r4435231902) [/github.com/openwhyd/openwhyd/pull/967#discussion_r4435231926](https://github.com//github.com/openwhyd/openwhyd/pull/967/issues/discussion_r4435231926) [/github.com/openwhyd/openwhyd/pull/967#discussion_r4435231939](https://github.com//github.com/openwhyd/openwhyd/pull/967/issues/discussion_r4435231939)
+
+## [1.64.32](https://github.com/openwhyd/openwhyd/compare/v1.64.31...v1.64.32) (2026-11-01)
+
+
+### Bug Fixes
+
+* **docker:** preserve runtime dependency cache on SHA changes ([#985](https://github.com/openwhyd/openwhyd/issues/985)) ([ae641b7](https://github.com/openwhyd/openwhyd/commit/ae641b7da9028c0e65dc7aca69ade6ad71eef147))
+
+## [1.64.31](https://github.com/openwhyd/openwhyd/compare/v1.64.30...v1.64.31) (2026-11-01)
+
+
+### Bug Fixes
+
+* **docker:** include commit metadata in images ([#982](https://github.com/openwhyd/openwhyd/issues/982)) ([a7038ce](https://github.com/openwhyd/openwhyd/commit/a7038ce7cf4d3f08b96cc93b375dd46f99733255))
+
+## [1.64.30](https://github.com/openwhyd/openwhyd/compare/v1.64.29...v1.64.30) (2026-10-25)
+
+
+### Bug Fixes
+
+* **docs:** remove DigitalOcean from list of sponsors ([caa62ac](https://github.com/openwhyd/openwhyd/commit/caa62ac114676948d3d43f56055207e110b158e1))
+
+## [1.64.29](https://github.com/openwhyd/openwhyd/compare/v1.64.28...v1.64.29) (2026-10-23)
+
+
+### Bug Fixes
+
+* **deps:** Replace `request` with native Node.js fetch ([#976](https://github.com/openwhyd/openwhyd/issues/976)) ([b4c5292](https://github.com/openwhyd/openwhyd/commit/b4c52921dfef35c9f673dd322be2caa159fd5499))
+
+## [1.64.28](https://github.com/openwhyd/openwhyd/compare/v1.64.27...v1.64.28) (2026-10-23)
+
+
+### Bug Fixes
+
+* **deps:** update node to v24.22.1 ([#974](https://github.com/openwhyd/openwhyd/issues/974)) ([c2481f5](https://github.com/openwhyd/openwhyd/commit/c2481f5b79979d2b3c43af3dae35c4aa81b55eed))
+
+## [1.64.27](https://github.com/openwhyd/openwhyd/compare/v1.64.26...v1.64.27) (2026-10-23)
+
+
+### Bug Fixes
+
+* **bandcamp:** send browser-like headers when fetching track pages + fix Cypress tests on CI ([#973](https://github.com/openwhyd/openwhyd/issues/973)) ([cdcd18f](https://github.com/openwhyd/openwhyd/commit/cdcd18fc5e2abe85eb309ca87a5fd91e2764286e)), closes [#940](https://github.com/openwhyd/openwhyd/issues/940)
+
+## [1.64.26](https://github.com/openwhyd/openwhyd/compare/v1.64.25...v1.64.26) (2026-10-14)
+
+
+### Bug Fixes
+
+* **playlist:** Fix "Change order" page truncating playlists at 200 tracks ([#956](https://github.com/openwhyd/openwhyd/issues/956)) ([40ad444](https://github.com/openwhyd/openwhyd/commit/40ad4443c231088c073d3e3e16b124173be9e6cd))
+
+## [1.64.25](https://github.com/openwhyd/openwhyd/compare/v1.64.24...v1.64.25) (2026-10-14)
+
+
+### Bug Fixes
+
+* **deps-dev:** bump handlebars from 4.7.9 to 4.7.10 in the npm_and_yarn group across 1 directory ([#949](https://github.com/openwhyd/openwhyd/issues/949)) ([3493d5e](https://github.com/openwhyd/openwhyd/commit/3493d5e3b94bf219710571e9e736fe3c9252a482))
+
+## [1.64.24](https://github.com/openwhyd/openwhyd/compare/v1.64.23...v1.64.24) (2026-10-06)
+
+
+### Bug Fixes
+
+* **deps:** bump proxy-addr from 2.0.7 to 2.0.8 in the npm_and_yarn group across 1 directory ([#947](https://github.com/openwhyd/openwhyd/issues/947)) ([a566f22](https://github.com/openwhyd/openwhyd/commit/a566f2269d2154c3fc7538f8b2ab4679607e9d7e))
+
+## [1.64.23](https://github.com/openwhyd/openwhyd/compare/v1.64.22...v1.64.23) (2026-10-06)
+
+
+### Bug Fixes
+
+* **nginx:** rate-limit on the real client IP behind Cloudflare ([#945](https://github.com/openwhyd/openwhyd/issues/945)) ([24fe508](https://github.com/openwhyd/openwhyd/commit/24fe508b55d09575785a749b456b7ae0d0a69638))
+
+## [1.64.22](https://github.com/openwhyd/openwhyd/compare/v1.64.21...v1.64.22) (2026-10-06)
+
+
+### Bug Fixes
+
+* **db:** index playlist pages to stop full-playlist sorts ([#946](https://github.com/openwhyd/openwhyd/issues/946)) ([a53f17a](https://github.com/openwhyd/openwhyd/commit/a53f17ab1418576663c38f909ac63a7151972427))
+
+## [1.64.21](https://github.com/openwhyd/openwhyd/compare/v1.64.20...v1.64.21) (2026-10-04)
+
+
+### Bug Fixes
+
+* **deps:** bump the npm_and_yarn group across 1 directory with 3 updates ([#944](https://github.com/openwhyd/openwhyd/issues/944)) ([98f65c4](https://github.com/openwhyd/openwhyd/commit/98f65c4970d4fbea5d8dfd0a4a9821cd2437dfd1))
+
+## [1.64.20](https://github.com/openwhyd/openwhyd/compare/v1.64.19...v1.64.20) (2026-10-04)
+
+
+### Bug Fixes
+
+* **deps:** bump the npm_and_yarn group across 1 directory with 16 updates ([#943](https://github.com/openwhyd/openwhyd/issues/943)) ([f99e3d0](https://github.com/openwhyd/openwhyd/commit/f99e3d0b9cdbdc974d187a7b3006d5477f6adde7))
+
+## [1.64.19](https://github.com/openwhyd/openwhyd/compare/v1.64.18...v1.64.19) (2026-10-04)
+
+
+### Bug Fixes
+
+* **security:** escape quotes in comment link href generation ([#922](https://github.com/openwhyd/openwhyd/issues/922)) ([8554b4c](https://github.com/openwhyd/openwhyd/commit/8554b4c1e71f63025becdc353be11ddfc33de727))
+
+## [1.64.18](https://github.com/openwhyd/openwhyd/compare/v1.64.17...v1.64.18) (2026-10-04)
+
+
+### Bug Fixes
+
+* **ci:** delete heathcheck test ([f847517](https://github.com/openwhyd/openwhyd/commit/f847517235caf015acbbbed785262113b56946f5))
+
+## [1.64.17](https://github.com/openwhyd/openwhyd/compare/v1.64.16...v1.64.17) (2026-10-04)
+
+
+### Bug Fixes
+
+* **docker:** Add Docker healthcheck endpoint ([#926](https://github.com/openwhyd/openwhyd/issues/926)) ([bd706ff](https://github.com/openwhyd/openwhyd/commit/bd706ffacda6963da9af8be231abecb711c25b3b))
+
+## [1.64.16](https://github.com/openwhyd/openwhyd/compare/v1.64.15...v1.64.16) (2026-10-04)
+
+
+### Bug Fixes
+
+* **stability:** Cap client-supplied feed limits and cache /hot ranking to prevent CPU/memory exhaustion ([#939](https://github.com/openwhyd/openwhyd/issues/939)) ([c9debeb](https://github.com/openwhyd/openwhyd/commit/c9debebecd85cfd5aad24c0a942a450042312ff4))
+
+## [1.64.15](https://github.com/openwhyd/openwhyd/compare/v1.64.14...v1.64.15) (2026-10-04)
+
+
+### Bug Fixes
+
+* **auth:** don't log "user not logged in" errors ([9db9783](https://github.com/openwhyd/openwhyd/commit/9db9783f5bd207d79f683b4a79106ba3e304d811))
+* **ci:** Stabilize Data Export API CI timing, pin bookmarklet TypeScript build, and replace Bandcamp test by MP3 test ([#937](https://github.com/openwhyd/openwhyd/issues/937)) ([f6a2133](https://github.com/openwhyd/openwhyd/commit/f6a21339f29a69043fe98f2d0e39142e047a17b8)), closes [#940](https://github.com/openwhyd/openwhyd/issues/940)
+
+## [1.64.14](https://github.com/openwhyd/openwhyd/compare/v1.64.13...v1.64.14) (2026-05-03)
+
+
+### Bug Fixes
+
+* **deps:** bump @xmldom/xmldom and @applitools/eyes-cypress ([#900](https://github.com/openwhyd/openwhyd/issues/900)) ([3923ea2](https://github.com/openwhyd/openwhyd/commit/3923ea23120cdf6aef6ffca6cae0fc3b25419a87))
+* **deps:** bump axios from 1.13.4 to 1.16.0 ([#903](https://github.com/openwhyd/openwhyd/issues/903)) ([f7b5b3c](https://github.com/openwhyd/openwhyd/commit/f7b5b3c6b60e6f6e0b57eade89311f8102b03896))
+* **deps:** bump fast-xml-parser and @aws-sdk/xml-builder ([#904](https://github.com/openwhyd/openwhyd/issues/904)) ([6f460cd](https://github.com/openwhyd/openwhyd/commit/6f460cdcbbf29284f97981129a2bf5c89e471102))
+* sync package-lock.json with missing typescript@4.9.5 peer deps ([#915](https://github.com/openwhyd/openwhyd/issues/915)) ([a918d59](https://github.com/openwhyd/openwhyd/commit/a918d598017141516a6784fa41a6d29d80c2a6fb))
+
+## [1.64.13](https://github.com/openwhyd/openwhyd/compare/v1.64.12...v1.64.13) (2026-05-03)
+
+
+### Bug Fixes
+
+* **security:** Fix open redirect vulnerability in window.goToPage fallback (whyd.js) ([#913](https://github.com/openwhyd/openwhyd/issues/913)) ([ef472d3](https://github.com/openwhyd/openwhyd/commit/ef472d3a56ebc615532c9afc15541e8443209501))
+
+## [1.64.12](https://github.com/openwhyd/openwhyd/compare/v1.64.11...v1.64.12) (2026-05-03)
+
+
+### Bug Fixes
+
+* **youtube:** Remove YOUTUBE_API_KEY + update playemjs to v1.4.0 ([#910](https://github.com/openwhyd/openwhyd/issues/910)) ([8040890](https://github.com/openwhyd/openwhyd/commit/8040890c67064f0d55a094ea810d9876d4e1ac34)), closes [#911](https://github.com/openwhyd/openwhyd/issues/911) [adrienjoly/playemjs#v1](https://github.com/adrienjoly/playemjs/issues/v1)
+
+## [1.64.11](https://github.com/openwhyd/openwhyd/compare/v1.64.10...v1.64.11) (2026-05-02)
+
+
+### Bug Fixes
+
+* **youtube:** Replace all hardcoded YouTube API keys with `dummy_api_key` ([#908](https://github.com/openwhyd/openwhyd/issues/908)) ([9bd76cd](https://github.com/openwhyd/openwhyd/commit/9bd76cd1489bd1a61e96e60d04c9fb83f647d171))
+
+## [1.64.10](https://github.com/openwhyd/openwhyd/compare/v1.64.9...v1.64.10) (2026-05-01)
+
+
+### Bug Fixes
+
+* replace YouTube Data API with oEmbed to eliminate quota exhaustion ([#906](https://github.com/openwhyd/openwhyd/issues/906)) ([def7d8f](https://github.com/openwhyd/openwhyd/commit/def7d8fd461ff8fe9c4927a881f7210b97f7a2d3))
+
+## [1.64.9](https://github.com/openwhyd/openwhyd/compare/v1.64.8...v1.64.9) (2026-04-29)
+
+
+### Bug Fixes
+
+* YouTube API quota exhaustion with client-side oEmbed fetch + XSS protection ([#902](https://github.com/openwhyd/openwhyd/issues/902)) ([02348cd](https://github.com/openwhyd/openwhyd/commit/02348cd8f7f13cb69e18c6c2d5cbb5f046369f2c))
+
+## [1.64.8](https://github.com/openwhyd/openwhyd/compare/v1.64.7...v1.64.8) (2026-03-04)
+
+
+### Bug Fixes
+
+* **posting:** Provide user feedback in case of API quota error when posting a YouTube track ([#881](https://github.com/openwhyd/openwhyd/issues/881)) ([2edc0a0](https://github.com/openwhyd/openwhyd/commit/2edc0a0ef9bf90817feeb6f555b86f101da110a4))
+
+## [1.64.7](https://github.com/openwhyd/openwhyd/compare/v1.64.6...v1.64.7) (2026-02-08)
+
+
+### Bug Fixes
+
+* **deps:** Update to Node.js v24.13.0 LTS (Krypton) ([#876](https://github.com/openwhyd/openwhyd/issues/876)) ([826b4ad](https://github.com/openwhyd/openwhyd/commit/826b4ad1a4144a0947c540bd24d3303f170cba5a))
+
+## [1.64.6](https://github.com/openwhyd/openwhyd/compare/v1.64.5...v1.64.6) (2026-02-08)
+
+
+### Bug Fixes
+
+* **deps:** bump lodash from 4.17.21 to 4.17.23 ([#868](https://github.com/openwhyd/openwhyd/issues/868)) ([a389606](https://github.com/openwhyd/openwhyd/commit/a3896064f453e9118a722e24635188a2abaa7eaf))
+
+## [1.64.5](https://github.com/openwhyd/openwhyd/compare/v1.64.4...v1.64.5) (2026-02-04)
+
+
+### Bug Fixes
+
+* **rate-limiter:** increase limits for API calls and search requests ([033b0a6](https://github.com/openwhyd/openwhyd/commit/033b0a656992c3efaf00778df874106c6f59219a))
+
+## [1.64.4](https://github.com/openwhyd/openwhyd/compare/v1.64.3...v1.64.4) (2026-02-04)
+
+
+### Bug Fixes
+
+* **rate-limiter:** delete `/ip` route ([7ac03f2](https://github.com/openwhyd/openwhyd/commit/7ac03f2a4882cbc16b2445152e031cc90d3c1e94)), closes [/github.com/openwhyd/openwhyd/issues/870#issuecomment-3847966999](https://github.com//github.com/openwhyd/openwhyd/issues/870/issues/issuecomment-3847966999)
+
+## [1.64.3](https://github.com/openwhyd/openwhyd/compare/v1.64.2...v1.64.3) (2026-02-04)
+
+
+### Bug Fixes
+
+* **rate-limiter:** check common IP hypothesis on rate limiter ([#872](https://github.com/openwhyd/openwhyd/issues/872)) ([88845e8](https://github.com/openwhyd/openwhyd/commit/88845e8ad0a680a31441933f0d28963e4f8e99c6))
+
+## [1.64.2](https://github.com/openwhyd/openwhyd/compare/v1.64.1...v1.64.2) (2026-01-31)
+
+
+### Bug Fixes
+
+* **rate-limiting:** tolerate more image requests, fixes [#866](https://github.com/openwhyd/openwhyd/issues/866) ([55183b0](https://github.com/openwhyd/openwhyd/commit/55183b00ae9e39aa4b8aaacaa63e6b8ebe21bbe3))
+
+## [1.64.1](https://github.com/openwhyd/openwhyd/compare/v1.64.0...v1.64.1) (2026-01-21)
+
+
+### Bug Fixes
+
+* **rate-limiting:** tiered rate limiting to prevent resource exhaustion from traffic bursts ([#864](https://github.com/openwhyd/openwhyd/issues/864)) ([53acb35](https://github.com/openwhyd/openwhyd/commit/53acb356cc21792cfb9d70496a3811d6f6e07425))
+
+# [1.64.0](https://github.com/openwhyd/openwhyd/compare/v1.63.39...v1.64.0) (2026-01-13)
+
+
+### Features
+
+* **api:** get any user's personalised stream ([#861](https://github.com/openwhyd/openwhyd/issues/861)) ([6ab5f34](https://github.com/openwhyd/openwhyd/commit/6ab5f34a71104b873c900cc7b8a79192403a5080))
+
 ## [1.63.39](https://github.com/openwhyd/openwhyd/compare/v1.63.38...v1.63.39) (2025-12-30)
 
 

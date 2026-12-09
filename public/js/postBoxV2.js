@@ -219,22 +219,6 @@ window.globals.initPostBox = function (params) {
         pId;
       const $confirm = $('#confirmationScreen');
       $confirm.find('a').first().attr('href', url).unbind().click(close);
-      $confirm.find('.sharing').html(
-        '<a href="https://twitter.com/share" class="twitter-share-button"' +
-          ' data-count="none" data-via="open_whyd" data-url="' +
-          htmlEntities(url) +
-          '"' +
-          ' data-text="' +
-          htmlEntities('♫ ' + posted.name /*+ " " + url*/) +
-          '">Tweet</a>' +
-          '<' +
-          'script src="https://platform.twitter.com/widgets.js" type="text/javascript"></' +
-          'script>' + // '+' avoids this script from being interpreted as a html file
-          '<div class="fb-like" data-send="false" data-layout="button_count" data-width="450"' +
-          ' data-show-faces="false" data-href="' +
-          htmlEntities(url) +
-          '"></div>',
-      );
     }
   }
 
@@ -345,7 +329,8 @@ window.globals.initPostBox = function (params) {
         player.fetchMetadata(url, function (track) {
           track = track || {};
           track.playerLabel = player.label;
-          track.eId = track.eId || eId.substr(0, 4) + track.id; // || eid;
+          track.eId =
+            track.eId || (track.id && eId.slice(0, 4) + track.id) || eId; // fallback to eId extracted from URL
           cb(track);
         });
       });
