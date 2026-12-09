@@ -1,4 +1,4 @@
-FROM node:24.13.0-slim AS build
+FROM node:26.14.0-slim AS build
 
 # Install build dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -20,7 +20,7 @@ RUN curl -sf https://gobinaries.com/tj/node-prune | sh
 # Fix Error: Cannot find module '../build/Release/bson' on newer node / MongoDB versions
 # RUN sed -i.backup 's/..\/build\/Release\/bson/bson/g' /usr/src/app/node_modules/bson/ext/index.js
 
-FROM node:24.13.0-slim
+FROM node:26.14.0-slim
 # note: keep nodejs version above in sync with the one in .nvmrc + don't forget to append the corresponding sha256 hash
 
 # Install runtime dependencies
@@ -29,7 +29,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
   graphicsmagick \
   && rm -rf /var/lib/apt/lists/*
 
-ENV NODE_ENV production
+ARG GIT_COMMIT_SHA=unknown
+
+ENV NODE_ENV=production \
+  DD_GIT_COMMIT_SHA=${GIT_COMMIT_SHA} \
+  DD_GIT_REPOSITORY_URL=https://github.com/openwhyd/openwhyd
+LABEL org.opencontainers.image.revision=${GIT_COMMIT_SHA} \
+  org.opencontainers.image.source=https://github.com/openwhyd/openwhyd
 
 # Bundle app runtime assets
 WORKDIR /usr/src/app

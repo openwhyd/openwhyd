@@ -53,7 +53,8 @@ context('Playback', () => {
     cy.get('#btnPlay').should('not.have.class', 'playing');
   });
 
-  // TODO: fix bandcamp playback (cf issue #940) => re-enable this test
+  // skipped: Bandcamp serves a "Client Challenge" page to servers/bots, so the
+  // stream URL can't be extracted. cf https://github.com/openwhyd/openwhyd/issues/983
   it.skip('should allow user to play a Bandcamp track', () => {
     cy.visit('/bc/harissa/rooftop');
 

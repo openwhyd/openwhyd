@@ -239,7 +239,7 @@
       // TODO: also use node.title and node.alt, like in makeFileDetector() and DetectEmbed() ?
     }
     function unwrapFacebookLink(src) {
-      // e.g. http://www.facebook.com/l.php?u=http%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DKhXn0anD1lE&h=AAQFjMJBoAQFTPOP4HzFCv0agQUHB6Un31ArdmwvxzZxofA
+      // e.g. https://www.facebook.com/l.php?u=http%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DKhXn0anD1lE&h=AAQFjMJBoAQFTPOP4HzFCv0agQUHB6Un31ArdmwvxzZxofA
       let fbLink =
         src && typeof src.split === 'function'
           ? src.split('facebook.com/l.php?u=')
@@ -390,11 +390,10 @@
       // prevents bug in firefox 3
       if (undefined == window.console)
         window.console = Object.assign(Object.assign({}, window.console), {
-          log: function () {} /* eslint-disable-line @typescript-eslint/no-empty-function */,
-          info: function () {} /* eslint-disable-line @typescript-eslint/no-empty-function */,
-          error:
-            function () {} /* eslint-disable-line @typescript-eslint/no-empty-function */,
-          warn: function () {} /* eslint-disable-line @typescript-eslint/no-empty-function */,
+          log: function () {},
+          info: function () {},
+          error: function () {},
+          warn: function () {},
         });
       console.log('-= openwhyd bookmarklet v2.23 =-');
       const FILENAME = '/js/bookmarklet.js';

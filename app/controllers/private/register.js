@@ -16,7 +16,7 @@ const htmlRedirect = require('../../templates/logging.js').htmlRedirect;
 const genuine = require('../../genuine.js');
 const notifEmails = require('../../models/notifEmails.js');
 
-const ENFORCE_GENUINE_SIGNUP = true; // may require x-real-ip header from the nginx proxy
+const ENFORCE_GENUINE_SIGNUP = true;
 const { genuineSignupSecret } = process.appParams;
 const onboardingUrl = '/';
 const checkInvites = false;
@@ -131,7 +131,7 @@ exports.registerInvitedUser = async function (request, user, response) {
         name: user.name,
         email: user.email,
         pwd: userModel.md5(user.password),
-        img: '/images/blank_user.gif', //"http://www.gravatar.com/avatar/" + userModel.md5(user.email)
+        img: '/images/blank_user.gif', //"https://www.gravatar.com/avatar/" + userModel.md5(user.email)
       };
 
       if (user.iBy) dbUser.iBy = user.iBy; // invited by (user id)
