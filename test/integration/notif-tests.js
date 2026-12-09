@@ -287,9 +287,12 @@ describe('notifications of (un)loved posts', function () {
     Object.assign(notifModel, originalNotifFcts);
   });
 
-  for (const [action, setPostLove] of [
-    ['love', postModel.lovePost],
-    ['unlove', postModel.unlovePost],
+  for (const { action, setPostLove } of [
+    { action: /** @type {const} */ ('love'), setPostLove: postModel.lovePost },
+    {
+      action: /** @type {const} */ ('unlove'),
+      setPostLove: postModel.unlovePost,
+    },
   ]) {
     it(`does not crash the server when notif.${action}() fails`, async () => {
       notifModel[action] = async () => {
