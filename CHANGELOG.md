@@ -1,3 +1,10 @@
+# [1.66.0](https://github.com/openwhyd/openwhyd/compare/v1.65.14...v1.66.0) (2026-12-09)
+
+
+### Features
+
+* **api-v2:** support optional toPlaylistId in postTrack ([#1015](https://github.com/openwhyd/openwhyd/issues/1015)) ([f6912be](https://github.com/openwhyd/openwhyd/commit/f6912be88569fcbd7c2043a91d9fbe2cde5a79fc))
+
 ## [1.65.14](https://github.com/openwhyd/openwhyd/compare/v1.65.13...v1.65.14) (2026-12-09)
 
 
