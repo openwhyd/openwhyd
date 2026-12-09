@@ -1,3 +1,10 @@
+## [1.65.12](https://github.com/openwhyd/openwhyd/compare/v1.65.11...v1.65.12) (2026-12-09)
+
+
+### Bug Fixes
+
+* **api:** check OAuth scope on V2 API + document auth options for native/3rd-party clients ([#965](https://github.com/openwhyd/openwhyd/issues/965)) ([c2ec557](https://github.com/openwhyd/openwhyd/commit/c2ec557da4bd4290816687b494af4cd325657e37))
+
 ## [1.65.11](https://github.com/openwhyd/openwhyd/compare/v1.65.10...v1.65.11) (2026-12-09)
 
 
