@@ -1,3 +1,10 @@
+## [1.65.13](https://github.com/openwhyd/openwhyd/compare/v1.65.12...v1.65.13) (2026-12-09)
+
+
+### Bug Fixes
+
+* **comment:** comments disappear after refreshing the page ([#1013](https://github.com/openwhyd/openwhyd/issues/1013)) ([7773474](https://github.com/openwhyd/openwhyd/commit/7773474da8d4820efbd7f0e23a9fc5fcc161fed5)), closes [#981](https://github.com/openwhyd/openwhyd/issues/981) [#628](https://github.com/openwhyd/openwhyd/issues/628)
+
 ## [1.65.12](https://github.com/openwhyd/openwhyd/compare/v1.65.11...v1.65.12) (2026-12-09)
 
 
