@@ -1,6 +1,6 @@
 // $ npx mocha test/unit/notifEmails-tests.js
 
-const assert = require('assert');
+const assert = require('node:assert');
 const userModel = require('../../app/models/user.js');
 const emailModel = require('../../app/models/email.js');
 const notifTemplate = require('../../app/templates/notif.js');
