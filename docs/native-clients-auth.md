@@ -30,6 +30,13 @@ Server-side work: add more `/api/v2/*` endpoints (e.g. delete track, list own tr
 
 Pros: standard, secure, revocable per app, no credential handling by the app. Cons: one admin action per 3rd-party app; scope of API v2 is currently small.
 
+Notes:
+
+- New users need to signup via openwhyd.org.
+- In order to fix "no connections enabled for the client" error, we had to "promote user connection to domain Level".
+- In order to fix "userinfo audience is not allowed for this client" error, we had to tick "Allow this application to identify the user".
+- The token resulting from authentication can only be used for V2 API endpoint (e.g. `post:track`). Read-only requests can be made to the [Data export API](./API.md), using the provided user `id`.
+
 ### Option B (not chosen) — Shared client ID (no per-app registration)
 
 Publish a single public Native Auth0 application for all community clients (same steps as A, with several allowed callback URLs or a generic one). Pros: no per-developer admin work. Cons: tokens cannot be revoked or rate-limited per app; all callback URLs are shared.
