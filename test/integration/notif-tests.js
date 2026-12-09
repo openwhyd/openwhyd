@@ -2,6 +2,7 @@
 
 const assert = require('assert');
 const notifModel = require('../../app/models/notif.js');
+const postModel = require('../../app/models/post.js');
 
 const { ObjectId } = require('mongodb');
 const { initMongoDb } = require('../mongodb-client.js'); // uses MONGODB_HOST, MONGODB_PORT, MONGODB_USER, MONGODB_PASS, MONGODB_DATABASE env vars
@@ -140,6 +141,19 @@ describe('notifications', function () {
     await pollUntil(makeNotifChecker(1));
   });
 
+  it('can remove a "love" notification', async () => {
+    await clearAllNotifs();
+    await notifModel.love(USERS[0].id, FAKE_POST);
+    await pollUntil(makeNotifChecker(1));
+    await notifModel.unlove(USERS[0].id, FAKE_POST);
+    await pollUntil(makeNotifChecker(0));
+  });
+
+  it('does not fail when unloving a post whose "love" notification was cleared', async () => {
+    await clearAllNotifs();
+    await notifModel.unlove(USERS[0].id, FAKE_POST); // used to throw "Cannot read properties of null (reading 'lov')"
+  });
+
   it('can add sample notifications', async () => {
     await clearAllNotifs();
     await addAllNotifs();
@@ -244,4 +258,55 @@ describe('notifications', function () {
     );
     assert(n.href.indexOf(plUri) > -1, 'href should include the plUri');
   });
+});
+
+describe('notifications of (un)loved posts', function () {
+  this.timeout(5000);
+
+  const LOVER_ID = USERS[0].id;
+  const originalConsoleError = console.error;
+  const originalNotifFcts = {
+    love: notifModel.love,
+    unlove: notifModel.unlove,
+  };
+  let loggedErrors = [];
+
+  before(async () => {
+    await resetTestDb({ env: process.env, silent: true });
+    await initDb();
+    await db['post'].insertOne({ ...FAKE_POST, lov: [] });
+  });
+
+  beforeEach(() => {
+    loggedErrors = [];
+    console.error = (...args) => loggedErrors.push(args.join(' '));
+  });
+
+  afterEach(() => {
+    console.error = originalConsoleError;
+    Object.assign(notifModel, originalNotifFcts);
+  });
+
+  for (const { action, setPostLove } of [
+    { action: /** @type {const} */ ('love'), setPostLove: postModel.lovePost },
+    {
+      action: /** @type {const} */ ('unlove'),
+      setPostLove: postModel.unlovePost,
+    },
+  ]) {
+    it(`does not crash the server when notif.${action}() fails`, async () => {
+      notifModel[action] = async () => {
+        throw new Error(`fake ${action} failure`);
+      };
+      const post = await new Promise((resolve) =>
+        setPostLove('' + FAKE_POST._id, LOVER_ID, resolve),
+      );
+      assert.equal('' + post._id, '' + FAKE_POST._id);
+      await pollUntil((cb) => cb(loggedErrors.length === 0));
+      assert.match(
+        loggedErrors[0],
+        new RegExp(`notif.${action} failed .* fake ${action} failure`),
+      );
+    });
+  }
 });

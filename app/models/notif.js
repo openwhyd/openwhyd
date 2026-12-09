@@ -288,9 +288,13 @@ exports.unlove = async function (loverUid, post) {
   const col = db['notif'];
   await col.updateOne(criteria, { $inc: { n: -1 }, $pull: { lov: loverUid } });
   const res = await col.findOne(criteria);
-  if (!res.lov || res.lov.length === 0 || res.n < 1) col.deleteOne(criteria);
+  if (!res) return; // no notification to update (e.g. already cleared by the post's author)
+  if (!res.lov || res.lov.length === 0 || res.n < 1)
+    await col.deleteOne(criteria);
   else
-    col.updateOne(criteria, { $set: { uIdLast: res.lov[res.lov.length - 1] } });
+    await col.updateOne(criteria, {
+      $set: { uIdLast: res.lov[res.lov.length - 1] },
+    });
   invalidateUserNotifsCache(res.uId); // author will be invalidated later by clearUserNotifsForPost()
 };
 

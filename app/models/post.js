@@ -214,7 +214,15 @@ async function setPostLove(collection, pId, uId, state, handler) {
     : { $pull: { lov: '' + uId } };
   await collection.updateOne({ _id: ObjectId('' + pId) }, update);
   const post = await collection.findOne({ _id: ObjectId('' + pId) });
-  if (post && uId != post.uId) notif[state ? 'love' : 'unlove'](uId, post);
+  if (post && String(uId) !== String(post.uId)) {
+    const action = state ? 'love' : 'unlove';
+    // let the promise run in the background => no await, but don't crash the server on failure
+    notif[action](uId, post).catch((err) =>
+      console.error(
+        `notif.${action} failed for pId ${pId}, uId ${uId}: ${err}`,
+      ),
+    );
+  }
   handler?.(post);
   if (state)
     activityModel.addLikeByPost(post, {
