@@ -1,3 +1,10 @@
+## [1.65.11](https://github.com/openwhyd/openwhyd/compare/v1.65.10...v1.65.11) (2026-12-09)
+
+
+### Bug Fixes
+
+* **post:** "Bad Request" when adding a not-yet-posted track from the playbar ([#1012](https://github.com/openwhyd/openwhyd/issues/1012)) ([20570ce](https://github.com/openwhyd/openwhyd/commit/20570ce415c9be91588ded225aa7939ccde57187))
+
 ## [1.65.10](https://github.com/openwhyd/openwhyd/compare/v1.65.9...v1.65.10) (2026-12-08)
 
 
