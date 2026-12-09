@@ -24,6 +24,7 @@ const schema = {
     title: { type: 'string' },
     thumbnail: { type: 'string', nullable: true },
     description: { type: 'string', nullable: true },
+    toPlaylistId: { type: 'number', nullable: true },
   },
   required: ['url', 'title'],
   additionalProperties: false,
