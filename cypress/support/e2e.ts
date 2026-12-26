@@ -34,13 +34,15 @@ beforeEach(function () {
 
   // serve the sample MP3 from the repository, to not depend on the availability
   // of github.com: playback fails if that download fails.
-  cy.readFile('public/html/test-resources/sample-15s.mp3', null).then((body) => {
-    cy.intercept(
-      'GET',
-      'https://github.com/openwhyd/openwhyd/raw/*/public/html/test-resources/sample-15s.mp3*',
-      { statusCode: 200, headers: { 'content-type': 'audio/mpeg' }, body },
-    );
-  });
+  cy.readFile('public/html/test-resources/sample-15s.mp3', null).then(
+    (body) => {
+      cy.intercept(
+        'GET',
+        'https://github.com/openwhyd/openwhyd/raw/*/public/html/test-resources/sample-15s.mp3*',
+        { statusCode: 200, headers: { 'content-type': 'audio/mpeg' }, body },
+      );
+    },
+  );
 
   // reset the db before each it() test, across all files no matter what,
   // as recommended in https://docs.cypress.io/guides/references/best-practices.html#State-reset-should-go-before-each-test
