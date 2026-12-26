@@ -29,6 +29,10 @@ const ERR_NOT_AN_IMAGE = 'Only images are supported for upload, for now.';
 const ERR_IMAGE_PROCESSING =
   'This image could not be processed. Please try another one.';
 
+// comma-separated list of up to 5 sizes, e.g. "180x", "x90" or "300x300"
+const THUMB_DIM = String.raw`(?:\d{1,4}x?\d{0,4}|x\d{1,4})`;
+const VALID_THUMB_DIMS = new RegExp(`^${THUMB_DIM}(?:,${THUMB_DIM}){0,4}$`);
+
 /**
  * @param {{ filepath: string, mimetype:string, name: string }} file
  * @param {{ thumbDims?: string, uId: string }} options
@@ -48,6 +52,13 @@ function processFile(file, options, callback) {
     console.warn(`[upload] rejected non-image file`, { mimetype, name, uId });
     uploadCtr.deleteFile(filepath).catch(() => {});
     return callback({ error: ERR_NOT_AN_IMAGE });
+  } else if (
+    typeof options.thumbDims !== 'string' ||
+    !VALID_THUMB_DIMS.test(options.thumbDims)
+  ) {
+    console.warn(`[upload] rejected invalid thumbnail dimensions`, { uId });
+    uploadCtr.deleteFile(filepath).catch(() => {});
+    return callback({ error: ERR_UPLOAD_FAILED });
   } else {
     const result = {
       name: name,
@@ -56,70 +67,65 @@ function processFile(file, options, callback) {
       thumbs: {},
     };
 
-    const thumbDims = options.thumbDims ? options.thumbDims.split(',') : [];
+    const thumbDims = options.thumbDims.split(',');
     const thumbFiles = [];
     let thumbError = null;
 
     const whenDone = () => {
       console.log('[upload] done');
       uploadCtr.deleteFile(filepath).catch(() => {});
-      if (thumbError || !thumbDims.length) {
+      if (thumbError) {
         // note: without thumbs, the original file is deleted => nothing can be used
-        if (thumbError)
-          console.warn(
-            `[upload] image could not be processed => rejected`,
-            { mimetype, name, uId },
-            `${thumbError.message ?? thumbError}`.replace(/\s+/g, ' '),
-          );
+        console.warn(
+          `[upload] image could not be processed => rejected`,
+          { mimetype, name, uId },
+          `${thumbError.message ?? thumbError}`.replace(/\s+/g, ' '),
+        );
         thumbFiles.forEach((f) => uploadCtr.deleteFile(f).catch(() => {}));
-        callback({
-          error: thumbError ? ERR_IMAGE_PROCESSING : ERR_UPLOAD_FAILED,
-        });
+        callback({ error: ERR_IMAGE_PROCESSING });
       } else callback(result);
     };
 
-    if (thumbDims.length > 0) {
-      // create thumbs, named after the uploader, so that only they can use them
-      const f = uploadCtr.splitFilePath(filepath);
-      const genThumb = function (thumbWidth, thumbHeight, callback) {
-        const dims = (thumbWidth || '') + 'x' + (thumbHeight || '');
-        const newPath =
-          f.path +
-          uploadCtr.makeUploadedFileName(uId, f.prefix) +
-          '_' +
-          dims +
-          f.ext;
-        img.makeThumb(
-          filepath,
-          newPath,
-          thumbWidth,
-          thumbHeight,
-          function (error) {
-            if (!error && !fs.existsSync(newPath))
-              error = new Error(`thumb was not created: ${newPath}`);
-            if (callback) callback(error, newPath);
-          },
-        );
-      };
+    // create thumbs, named after the uploader, so that only they can use them
+    const f = uploadCtr.splitFilePath(filepath);
+    const genThumb = function (thumbWidth, thumbHeight, callback) {
+      const dims = (thumbWidth || '') + 'x' + (thumbHeight || '');
+      const newPath =
+        f.path +
+        uploadCtr.makeUploadedFileName(uId, f.prefix) +
+        '_' +
+        dims +
+        f.ext;
+      img.makeThumb(
+        filepath,
+        newPath,
+        thumbWidth,
+        thumbHeight,
+        function (error) {
+          if (!error && !fs.existsSync(newPath))
+            error = new Error(`thumb was not created: ${newPath}`);
+          if (callback) callback(error, newPath);
+        },
+      );
+    };
 
-      let remaining = thumbDims.length;
-      for (const thumbDim of thumbDims) {
-        const thumbWidthHeight = thumbDim.split('x');
-        const thumbWidth =
-          thumbWidthHeight.length > 0 ? thumbWidthHeight[0] : null;
-        const thumbHeight =
-          thumbWidthHeight.length > 1 ? thumbWidthHeight[1] : null;
-        genThumb(thumbWidth, thumbHeight, function (error, thumbFile) {
-          console.log('[upload] generated thumb', { thumbDim, thumbFile });
-          thumbFiles.push(thumbFile);
-          if (error) thumbError = thumbError || error;
-          result.thumbs[thumbDim] = uploadCtr.cleanFilePath(thumbFile);
-          result.path = result.thumbs[thumbDim];
-          remaining -= 1;
-          if (remaining === 0) whenDone();
-        });
-      }
-    } else whenDone();
+    let remaining = thumbDims.length;
+    for (const thumbDim of thumbDims) {
+      const thumbWidthHeight = thumbDim.split('x');
+      const thumbWidth =
+        thumbWidthHeight.length > 0 ? thumbWidthHeight[0] : null;
+      const thumbHeight =
+        thumbWidthHeight.length > 1 ? thumbWidthHeight[1] : null;
+      genThumb(thumbWidth, thumbHeight, function (error, thumbFile) {
+        console.log('[upload] generated thumb', { thumbDim, thumbFile });
+        thumbFiles.push(thumbFile);
+        if (error) thumbError = thumbError || error;
+        result.thumbs[thumbDim] = uploadCtr.cleanFilePath(thumbFile);
+        result.path = result.thumbs[thumbDim];
+        remaining -= 1;
+        if (remaining === 0) whenDone();
+      });
+    }
 
     return result;
   }
