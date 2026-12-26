@@ -1,5 +1,7 @@
 // Tests to prevent regressions on playback of tracks.
 
+import { SAMPLE_MP3_URL } from '../support/helpers';
+
 /**
  * Forces the window to appear focused and visible, so that playback is not paused by Openwhyd's front-end.
  */
@@ -17,9 +19,7 @@ context('Playback', () => {
   });
 
   it('should allow user to play a MP3 track', () => {
-    const mp3URL =
-      'https://github.com/openwhyd/openwhyd/raw/241a6f1025ba601a4f63d730d41690474db6a8c2/public/html/test-resources/sample-15s.mp3';
-    cy.visit(`/fi/${encodeURIComponent(mp3URL)}`);
+    cy.visit(`/fi/${encodeURIComponent(SAMPLE_MP3_URL)}`);
 
     // should open the playbar after the user clicks on the post
     cy.get(`.post a.thumb`).click();

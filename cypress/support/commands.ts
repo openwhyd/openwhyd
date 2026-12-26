@@ -1,6 +1,7 @@
 /* global Cypress, cy */
 
 import 'cypress-file-upload';
+import { SAMPLE_MP3_URL } from './helpers';
 
 // ***********************************************
 // This example commands.js shows you how to
@@ -64,7 +65,7 @@ function postTrack(track) {
 Cypress.Commands.add('postDummyTracks', (count, propOverrides = {}) => {
   const makeTrack = (i) => ({
     name: `Fake track #${i}`,
-    eId: '/fi/https://github.com/openwhyd/openwhyd/raw/241a6f1025ba601a4f63d730d41690474db6a8c2/public/html/test-resources/sample-15s.mp3',
+    eId: `/fi/${SAMPLE_MP3_URL}`,
     img: '/images/cover-track.png',
     ...propOverrides,
   });
