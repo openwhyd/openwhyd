@@ -1,3 +1,10 @@
+## [1.66.3](https://github.com/openwhyd/openwhyd/compare/v1.66.2...v1.66.3) (2026-12-26)
+
+
+### Bug Fixes
+
+* **user:** only write the handle when changing username ([#1022](https://github.com/openwhyd/openwhyd/issues/1022)) ([92da855](https://github.com/openwhyd/openwhyd/commit/92da855c236a7471fa35cbcd242c793f35c312d7))
+
 ## [1.66.2](https://github.com/openwhyd/openwhyd/compare/v1.66.1...v1.66.2) (2026-12-26)
 
 
