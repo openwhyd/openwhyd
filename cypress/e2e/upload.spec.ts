@@ -1,6 +1,7 @@
 import {
   createPlaylist,
   goToPlaylist,
+  imageShouldMeasure,
   playlistShouldHaveCustomImage,
   playlistShouldHaveNoImage,
   repeatRequest,
@@ -46,6 +47,30 @@ context('upload', () => {
       url: `/img/u/${userId}?_t=${new Date().getTime() + 1}`, // note: we increase the timestamp to prevent cache from returning the previous response
       until: (resp) => resp.body.length !== defaultImageBody.length,
     });
+    imageShouldMeasure(`/img/u/${userId}`, 180, 180);
+  });
+
+  it('should update user profile cover image', () => {
+    cy.visit(`/u/${userId}`); // user's profile page
+    cy.get('#profileHead img.coverImg').should('not.exist');
+    cy.get('body').contains('Edit profile').click();
+    cy.get('body').contains('Edit Profile Cover').click();
+    cy.get('body').contains('Drop your image file here'); // to wait for upload scripts to load and init propertly on the page
+
+    // upload a cover image (2048x1152), then save
+    cy.get('.dlgEditProfileCover input[type="file"]').attachFile(
+      'upload-resources/sample-banner.jpg',
+    );
+    cy.get('.dlgEditProfileCover #btnSave').should('be.visible').click();
+
+    // check that the profile shows the resized cover image
+    cy.get('#profileHead img.coverImg')
+      .should('have.attr', 'src')
+      .and('contain', '/uCoverImg/');
+    cy.get('#profileHead img.coverImg').should(($img) => {
+      const img = $img[0] as HTMLImageElement;
+      expect([img.naturalWidth, img.naturalHeight]).to.deep.equal([960, 540]);
+    });
   });
 
   it('should create a new playlist with a custom image', () => {
@@ -56,6 +81,7 @@ context('upload', () => {
     // create a playlist with custom image
     createPlaylist({ userId, name: 'playlist 2', imagePath: SAMPLE_IMG_PATH });
     playlistShouldHaveCustomImage({ userId, playlistId: 1 });
+    imageShouldMeasure(`/img/playlist/${userId}_1`, 300, 300);
 
     cy.visit(`/u/${userId}/playlists`); // user's playlists page
   });

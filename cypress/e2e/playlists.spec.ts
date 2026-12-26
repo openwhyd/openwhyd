@@ -3,6 +3,7 @@ import {
   createPlaylist,
   deletePlaylist,
   goToPlaylist,
+  imageShouldMeasure,
   playlistShouldExist,
   playlistShouldHaveCustomImage,
   playlistShouldHaveNoImage,
@@ -33,6 +34,7 @@ context('playlists', () => {
 
     // expect the playlist to have a custom image
     playlistShouldHaveCustomImage({ userId, playlistId: 0 });
+    imageShouldMeasure(`/img/playlist/${userId}_0`, 300, 300);
   });
 
   it('should set the image of a playlist that already has a custom image', () => {
@@ -59,6 +61,7 @@ context('playlists', () => {
       url: `/img/playlist/${userId}_${playlistId}`,
       until: (resp) => resp.body.length !== initialImage.length,
     });
+    imageShouldMeasure(`/img/playlist/${userId}_${playlistId}`, 300, 300);
   });
 
   // TODO: re-activate this test as soon as the playlist page can load faster
