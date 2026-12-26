@@ -1,3 +1,7 @@
+// served by the app under test: tests must not depend on a remote host to play it
+export const SAMPLE_MP3_URL =
+  'http://localhost:8080/html/test-resources/sample-15s.mp3';
+
 // cf https://stackoverflow.com/a/73955233/592254
 export function repeatRequest({ url, until }) {
   const maxAttempts = 10;

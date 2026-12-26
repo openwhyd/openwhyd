@@ -1,3 +1,5 @@
+import { SAMPLE_MP3_URL } from '../support/helpers';
+
 // This end-to-end / functional test suite covers the happy path,
 // as inspired by https://www.youtube.com/watch?v=aZT8VlTV1YY
 
@@ -28,9 +30,7 @@ context('Openwhyd', () => {
       url,
       name: url.split('/').pop(),
       eId: '/fi/' + encodeURIComponent(url),
-    }))(
-      'https://github.com/openwhyd/openwhyd/raw/241a6f1025ba601a4f63d730d41690474db6a8c2/public/html/test-resources/sample-15s.mp3',
-    );
+    }))(SAMPLE_MP3_URL);
     cy.get('#q').type(track.url);
     cy.get('#searchResults').contains(track.name);
 
@@ -71,8 +71,7 @@ context('Openwhyd', () => {
   it('should allow a user to add a track from the playbar of a track page', function () {
     // regression test: the playbar's "Add" button used to open a "BAD REQUEST"
     // dialog on pages of tracks that were not posted yet (e.g. /yt/<id>)
-    const url =
-      'https://github.com/openwhyd/openwhyd/raw/241a6f1025ba601a4f63d730d41690474db6a8c2/public/html/test-resources/sample-15s.mp3';
+    const url = SAMPLE_MP3_URL;
     cy.loginAsAdmin();
     cy.visit(`/fi/${encodeURIComponent(url)}`);
 
@@ -237,12 +236,8 @@ context('Openwhyd', () => {
 
   it('should allow users to lookup mp3 tracks', function () {
     cy.visit('/');
-    cy.get('#q')
-      .click()
-      .type(
-        'https://github.com/openwhyd/openwhyd/raw/241a6f1025ba601a4f63d730d41690474db6a8c2/public/html/test-resources/sample-15s.mp3',
-      );
-    const searchResult = `a[onclick="window.goToPage('/fi/https://github.com/openwhyd/openwhyd/raw/241a6f1025ba601a4f63d730d41690474db6a8c2/public/html/test-resources/sample-15s.mp3');return false;"]`;
+    cy.get('#q').click().type(SAMPLE_MP3_URL);
+    const searchResult = `a[onclick="window.goToPage('/fi/${SAMPLE_MP3_URL}');return false;"]`;
     cy.get(searchResult)
       .should('be.visible')
       .should('have.text', 'sample-15s.mp3');
