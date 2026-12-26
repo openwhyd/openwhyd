@@ -93,3 +93,18 @@ export function playlistShouldHaveNoImage({ userId, playlistId }) {
     })
     .should('have.property', 'status', 404);
 }
+
+// loads the image in the browser, to check the size it was resized to
+export function imageShouldMeasure(url: string, width: number, height: number) {
+  cy.window()
+    .then(
+      (win) =>
+        new Cypress.Promise<number[]>((resolve, reject) => {
+          const img = new win.Image();
+          img.onload = () => resolve([img.naturalWidth, img.naturalHeight]);
+          img.onerror = () => reject(new Error(`could not load image: ${url}`));
+          img.src = `${url}?_t=${Date.now()}`;
+        }),
+    )
+    .should('deep.equal', [width, height]);
+}
