@@ -68,3 +68,4 @@ jQuery dialogs in `public/html/dlg*.html` and scripts in `public/js/`:
 - After opening a PR, and after each push, don't wait to be asked: wait for the CI checks and automated reviews (e.g. Greptile), then handle every failed check and review finding before reporting the PR as ready. Reviews take a few minutes, and come as inline comments and a summary comment. Greptile may only review when the PR is opened, not later pushes: check which commit it reviewed.
 - Fix each valid finding (or explain why not), and answer in its thread, saying what was fixed and how it's tested.
 - If the PR was merged before a fix was pushed, open a follow-up PR and tell the human.
+- Temporary code pushed only to check something in CI (e.g. breaking a feature to make sure the tests catch it) goes in a **draft** PR, so that automated reviewers (Greptile, Codacy) don't review it for nothing. If the real PR is already open, use a separate draft PR, and close it once checked.
