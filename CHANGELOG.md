@@ -1,3 +1,10 @@
+## [1.66.4](https://github.com/openwhyd/openwhyd/compare/v1.66.3...v1.66.4) (2026-12-26)
+
+
+### Bug Fixes
+
+* **auth:** disable legacy authentication routes when Auth0 is enabled ([#1024](https://github.com/openwhyd/openwhyd/issues/1024)) ([790f199](https://github.com/openwhyd/openwhyd/commit/790f199a284fc2cefb5857741f1c461ed3a6f303))
+
 ## [1.66.3](https://github.com/openwhyd/openwhyd/compare/v1.66.2...v1.66.3) (2026-12-26)
 
 
