@@ -1,3 +1,10 @@
+## [1.66.5](https://github.com/openwhyd/openwhyd/compare/v1.66.4...v1.66.5) (2026-12-26)
+
+
+### Bug Fixes
+
+* **upload:** validate thumbnail dimensions ([#1025](https://github.com/openwhyd/openwhyd/issues/1025)) ([17c788e](https://github.com/openwhyd/openwhyd/commit/17c788e3a072b276ddff147a0c048a655be4b9d4))
+
 ## [1.66.4](https://github.com/openwhyd/openwhyd/compare/v1.66.3...v1.66.4) (2026-12-26)
 
 
