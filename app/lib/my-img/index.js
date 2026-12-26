@@ -74,7 +74,6 @@ if (USE_GRAPHICS_MAGICK) {
       });
   };
 } else {
-  const exec = child_process.exec;
   exports.makeThumb = function (
     imgPath,
     thumbOutput,
@@ -82,35 +81,20 @@ if (USE_GRAPHICS_MAGICK) {
     height,
     endListener,
   ) {
-    const execCallback = function (error, stdout, stderr) {
-      if (error)
-        console.error(
-          `[my.img] ERROR: convert failed (code: ${error.code}): ${`${stderr || error.message}`.trim().replace(/\s+/g, ' ')}`,
-        );
-      else console.log('[my.img] exec convert => ', stdout, stderr);
-      if (endListener) endListener(error, stdout, stderr);
-    };
-    if (width && height)
-      exec(
-        'convert ' +
-          imgPath +
-          ' -resize ' +
-          width +
-          'x' +
-          height +
-          ' ' +
-          thumbOutput,
-        execCallback,
-      );
-    else if (width)
-      exec(
-        'convert ' + imgPath + ' -resize ' + width + ' ' + thumbOutput,
-        execCallback,
-      );
-    else if (height)
-      exec(
-        'convert ' + imgPath + ' -resize x' + height + ' ' + thumbOutput,
-        execCallback,
-      );
+    if (!width && !height) return;
+    const geometry = height ? `${width || ''}x${height}` : `${width}`;
+    // no shell: arguments must never be interpreted as commands
+    child_process.execFile(
+      'convert',
+      [imgPath, '-resize', geometry, thumbOutput],
+      function (error, stdout, stderr) {
+        if (error)
+          console.error(
+            `[my.img] ERROR: convert failed (code: ${error.code}): ${`${stderr || error.message}`.trim().replace(/\s+/g, ' ')}`,
+          );
+        else console.log('[my.img] exec convert => ', stdout, stderr);
+        if (endListener) endListener(error, stdout, stderr);
+      },
+    );
   };
 }

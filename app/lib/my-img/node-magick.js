@@ -40,9 +40,10 @@ var magickCommand = function (obj) {
   obj.__run = function (cmd, args, callback) {
     args.unshift(cmd);
     cmd = 'gm';
-    const command = cmd + ' ' + args.join(' ');
+    const command = cmd + ' ' + args.join(' '); // for logs only
     console.log('running command: ' + command);
-    childProcess.exec(command, function (error, stdout, stderr) {
+    // no shell: arguments must never be interpreted as commands
+    childProcess.execFile(cmd, args, function (error, stdout, stderr) {
       if (error) {
         const details = `${stderr || error.message || error}`
           .trim()
