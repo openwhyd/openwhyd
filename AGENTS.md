@@ -24,6 +24,14 @@ Guidelines for AI agents (and humans) changing Openwhyd. See also [docs/CONTRIBU
 - Codacy flags the lines you touch, including existing code: `==`, assignments in conditions (e.g. `--x === 0`), functions mixing `return x` and `return`. Get its issues with `curl "https://app.codacy.com/api/v3/analysis/organizations/gh/openwhyd/repositories/openwhyd/pull-requests/<PR>/issues?status=new"`.
 - API tests run in CI ("Integration tests" and "Docker tests" jobs): rely on them when running them locally is not possible.
 
+### Investigating a failed Cypress test in CI
+
+- Use the Cypress Cloud MCP server (declared in `.mcp.json`, or the "Cypress Cloud" connector / plugin), project id `8mw8bh`. Don't wait for the whole CI run: each GitHub job log is available as soon as its job ends.
+- Find runs by branch (`cypress_get_runs`): on pull requests, the recorded commit is GitHub's merge commit, not the branch head.
+- Then `cypress_get_failed_tests`, `cypress_get_test_screenshots`, and `cypress_get_test` with `include_previous_runs` to compare with `main`.
+- MCP doesn't expose Test Replay (commands, network, console): give the human the replay link and ask for what's needed. The `cy-cloud` CLI can read it, if `cloud.cypress.io` is reachable and `CYPRESS_CLOUD_TOKEN` is set. Never ask to paste a token in a chat.
+- Don't call a failure flaky or push a fix before comparing with a control run and verifying the cause. Revert attempts that didn't help.
+
 ## Security: user data and files
 
 - A user can only read, move or delete files they own. Never infer ownership from a file's existence or name at the destination: check it against the requesting user (`uploadCtr.isUploadedBy()`) or the db.
