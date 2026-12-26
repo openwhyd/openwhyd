@@ -1,3 +1,10 @@
+## [1.66.1](https://github.com/openwhyd/openwhyd/compare/v1.66.0...v1.66.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **api:** don't crash on invalid playlist ids ([#1018](https://github.com/openwhyd/openwhyd/issues/1018)) ([6dcec30](https://github.com/openwhyd/openwhyd/commit/6dcec3082cd16fa00e24fa7577d2aff63c04feb2))
+
 # [1.66.0](https://github.com/openwhyd/openwhyd/compare/v1.65.14...v1.66.0) (2026-12-09)
 
 
