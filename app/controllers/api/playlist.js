@@ -6,6 +6,7 @@
 
 const postModel = require('../../models/post.js');
 const userModel = require('../../models/user.js');
+const { isObjectId } = require('../../models/mongodb.js');
 const notifModel = require('../../models/notif.js');
 const uploadCtr = require('../uploadedFile.js');
 const { sanitizeApiResponse } = require('./safeApiErrors.js');
@@ -134,14 +135,18 @@ function fetchPlaylist(p, cb) {
   const playlists = [], // output of the function
     plIdSet = {},
     uidList = [];
-  const plIds = (typeof p.id == 'object' && p.id.length ? p.id : [p.id]).map(
-    function (_plId) {
-      const plId = '' + _plId;
-      plIdSet[plId] = {};
-      uidList.push(plId.split('_')[0]);
-      return plId;
-    },
-  );
+  // expected format of each id: "<userId>_<playlistId>". Other ids are ignored,
+  // because an invalid userId would make fetchMulti() throw and crash the app.
+  const plIds = (Array.isArray(p.id) ? p.id : [p.id])
+    .map((plId) => '' + plId)
+    .filter((plId) => {
+      const parts = plId.split('_');
+      return parts.length === 2 && isObjectId(parts[0]);
+    });
+  for (const plId of plIds) {
+    plIdSet[plId] = {};
+    uidList.push(plId.split('_')[0]);
+  }
   userModel.fetchMulti(
     { _id: { $in: uidList } },
     { fields: { name: 1, pl: 1 } },
@@ -160,19 +165,17 @@ function fetchPlaylist(p, cb) {
       (function next(i) {
         if (i >= plIds.length) return cb(playlists);
         const plId = plIds[i].split('_');
-        if (plId.length != 2) next(i + 1);
-        else
-          postModel.countPlaylistPosts(plId[0], plId[1], function (c) {
-            playlists.push({
-              id: '' + plIds[i],
-              name: plIdSet[plIds[i]].name,
-              uId: plId[0],
-              uNm: (userSet[plId[0]] || {}).name,
-              plId: plId[1],
-              nbTracks: c,
-            });
-            next(i + 1);
+        postModel.countPlaylistPosts(plId[0], plId[1], function (c) {
+          playlists.push({
+            id: plIds[i],
+            name: plIdSet[plIds[i]].name,
+            uId: plId[0],
+            uNm: (userSet[plId[0]] || {}).name,
+            plId: plId[1],
+            nbTracks: c,
           });
+          next(i + 1);
+        });
       })(0);
     },
   );

@@ -58,6 +58,16 @@ describe(`playlist api`, function () {
     assert.equal(id, 0);
   });
 
+  it('should ignore invalid playlist ids, instead of crashing', async function () {
+    for (const query of ['id=1', 'id=1&id=1', 'id=_1', 'id[a]=1']) {
+      const res = await fetchText(
+        `${openwhyd.getURL()}/api/playlist?${query}`,
+        { method: 'GET' },
+      );
+      assert.deepEqual(JSON.parse(res.body), [], query);
+    }
+  });
+
   describe('`rename` action', () => {
     it('should rename a playlist', async function () {
       // Given a user that has one playlist
