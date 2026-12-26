@@ -118,21 +118,6 @@ function attachHealthcheckRoute(app) {
 
 exports.attachHealthcheckRoute = attachHealthcheckRoute;
 
-/**
- * Respond with 404 on the legacy authentication endpoints that Auth0's middleware doesn't handle.
- * Without this, they would still check, reset and create credentials in our own database.
- * To be attached after Auth0's routes and before the legacy ones.
- * @param {import('express').Express} app
- * @param {import('express').RequestHandler} notFound
- */
-function disableLegacyAuthRoutes(app, notFound) {
-  app.post('/login', notFound); // note: GET /login is handled by Auth0
-  app.post('/register', notFound); // note: GET /register finalizes signups from Auth0
-  app.all('/password', notFound);
-}
-
-exports.disableLegacyAuthRoutes = disableLegacyAuthRoutes;
-
 // Web Application class
 
 exports.Application = class Application {
@@ -181,8 +166,6 @@ exports.Application = class Application {
     app.use(makeStatsUpdater());
 
     if (this._features.auth) {
-      disableLegacyAuthRoutes(app, makeNotFound(this._errorHandler));
-
       // Openwhyd API V2 relies on OAuth/Auth0
       require('../../../api-v2/OpenwhydApiV2.js').injectOpenwhydAPIV2(
         app,

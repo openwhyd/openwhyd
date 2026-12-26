@@ -100,7 +100,11 @@ exports.handleRequest = function (request, form, response, ignorePassword) {
   } else renderForm(form);
 };
 
-exports.controller = function (request, getParams, response) {
+exports.controller = function (request, getParams, response, features) {
+  // When Auth0 is enabled, don't check nor reset credentials from our own database.
+  // Checked here because this controller is reachable from several routes, e.g. /login and /api/login.
+  if (features?.auth) return response.notFound();
+
   if (request.method.toLowerCase() === 'post')
     exports.handleRequest(request, request.body, response);
   else exports.handleRequest(request, getParams, response);

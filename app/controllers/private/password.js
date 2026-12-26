@@ -169,7 +169,9 @@ exports.resetPassword = function (request, reqParams, response) {
   });
 };
 
-exports.controller = function (request, getParams, response) {
+exports.controller = function (request, getParams, response, features) {
+  if (features?.auth) return response.notFound(); // passwords are managed by Auth0
+
   request.logToConsole('password.controller', request.method);
 
   if (request.method.toLowerCase() === 'post')

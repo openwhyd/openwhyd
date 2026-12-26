@@ -6,23 +6,26 @@ context('Openwhyd with auth0', () => {
     cy.url().should('include', 'auth0.com/');
   });
 
-  it('forbids legacy login', function () {
-    cy.fixture('users.js').then(({ admin }) => {
-      cy.request({
-        method: 'POST', // GET /login is handled by Auth0
-        url: '/login',
-        form: true,
-        body: {
-          action: 'login',
-          ajax: 1,
-          includeUser: 1,
-          email: admin.email,
-          md5: admin.md5,
-        },
-        failOnStatusCode: false,
-      })
-        .its('status')
-        .should('equal', 404);
+  // note: GET /login is handled by Auth0
+  ['/login', '/api/login'].forEach((url) => {
+    it(`forbids legacy login through POST ${url}`, function () {
+      cy.fixture('users.js').then(({ admin }) => {
+        cy.request({
+          method: 'POST',
+          url,
+          form: true,
+          body: {
+            action: 'login',
+            ajax: 1,
+            includeUser: 1,
+            email: admin.email,
+            md5: admin.md5,
+          },
+          failOnStatusCode: false,
+        })
+          .its('status')
+          .should('equal', 404);
+      });
     });
   });
 });

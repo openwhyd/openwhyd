@@ -2,50 +2,58 @@
 // $ npx mocha test/functional/legacy-auth-routes.tests.js
 
 const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 
-// @ts-ignore
-process.appParams = process.appParams || { paths: {} };
+const PROJECT_DIR = path.resolve(__dirname, '../..');
 
-const {
-  Application,
-} = require('../../app/lib/my-http-wrapper/http/Application.js');
+/** Subset of config/app.route: the ones that lead to legacy authentication. */
+const ROUTES = `
+GET    /login               -> controllers.api.login
+POST   /login               -> controllers.api.login
+GET    /register            -> controllers.private.register
+POST   /register            -> controllers.private.register
+GET    /password            -> controllers.private.password
+POST   /password            -> controllers.private.password
+GET    /api/{_subCtr}       -> controllers.subdir
+POST   /api/{_subCtr}       -> controllers.subdir
+GET    /api/{_subCtr}/{_1}  -> controllers.subdir
+`;
 
-function restoreEnv(vars) {
+const LEGACY_REQUESTS = [
+  ['POST', '/login'],
+  ['GET', '/api/login'],
+  ['POST', '/api/login'],
+  ['GET', '/api/login.js'],
+  ['GET', '/api/login/x'],
+  ['POST', '/register'],
+  ['GET', '/password'],
+  ['POST', '/password'],
+];
+
+function setEnv(vars) {
   for (const [name, value] of Object.entries(vars)) {
     if (value === undefined) delete process.env[name];
     else process.env[name] = value;
   }
 }
 
-/** Start the actual web app, with a stub in place of each legacy controller. */
+/** Start the web app with the actual controllers, but without database. */
 async function startServer({ withAuth0 }) {
-  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = require('fs');
-  const { join } = require('path');
-  const { tmpdir } = require('os');
+  const {
+    Application,
+  } = require('../../app/lib/my-http-wrapper/http/Application.js');
 
-  const appDir = mkdtempSync(join(tmpdir(), 'openwhyd-legacy-auth-'));
-  for (const dir of ['app', 'config', 'public']) mkdirSync(join(appDir, dir));
-  writeFileSync(
-    join(appDir, 'app/legacy.js'),
-    `exports.controller = (req, params, res) => res.status(200).send('legacy');`,
-  );
-  writeFileSync(
-    join(appDir, 'config/app.route'),
-    [
-      'GET /login',
-      'POST /login',
-      'GET /register',
-      'POST /register',
-      'GET /password',
-      'POST /password',
-    ]
-      .map((route) => `${route} -> legacy`)
-      .join('\n'),
-  );
+  const appDir = fs.mkdtempSync(path.join(os.tmpdir(), 'openwhyd-auth-'));
+  fs.symlinkSync(path.join(PROJECT_DIR, 'app'), path.join(appDir, 'app'));
+  fs.mkdirSync(path.join(appDir, 'config'));
+  fs.writeFileSync(path.join(appDir, 'config/app.route'), ROUTES);
 
   const auth = {
     injectExpressRoutes: (/** @type {import('express').Express} */ app) =>
       app.get('/login', (_, res) => res.status(200).send('auth0')),
+    getAuthenticatedUser: () => null,
   };
   const app = new Application({
     appDir,
@@ -59,15 +67,12 @@ async function startServer({ withAuth0 }) {
   );
   const address = app.expressServer.address();
   assert(address && typeof address !== 'string');
-  const { port } = address;
 
   return {
-    request: async (method, path) => {
-      const response = await fetch(`http://127.0.0.1:${port}${path}`, {
+    request: async (method, url) => {
+      const response = await fetch(`http://127.0.0.1:${address.port}${url}`, {
         method,
-        ...(method === 'POST' && {
-          body: new URLSearchParams({ email: 'test@openwhyd.org' }),
-        }),
+        ...(method === 'POST' && { body: new URLSearchParams({ ajax: '1' }) }),
       });
       return { status: response.status, body: await response.text() };
     },
@@ -76,38 +81,45 @@ async function startServer({ withAuth0 }) {
         app.stop(resolve);
         app.expressServer.closeAllConnections();
       });
-      rmSync(appDir, { recursive: true });
+      fs.rmSync(appDir, { recursive: true });
     },
   };
 }
 
 describe('legacy authentication routes', () => {
-  const LEGACY_ROUTES = [
-    ['POST', '/login'],
-    ['POST', '/register'],
-    ['GET', '/password'],
-    ['POST', '/password'],
-  ];
+  before(() => {
+    const appParams = /** @type {any} */ ({
+      genuineSignupSecret: 'dummy',
+      urlPrefix: 'http://localhost',
+      paths: {},
+    });
+    process.appParams = { ...appParams, ...process.appParams };
+    // config.js copied appParams already, if it was loaded by another test file
+    Object.assign(require('../../app/models/config.js'), process.appParams);
+    require('../../app/models/logging.js'); // adds logToConsole(), notFound()...
+  });
 
   describe('when Auth0 is enabled', () => {
+    const { AUTH0_ISSUER_BASE_URL, WHYD_URL_PREFIX } = process.env;
     /** @type {Awaited<ReturnType<typeof startServer>>} */
     let server;
-    const { AUTH0_ISSUER_BASE_URL, WHYD_URL_PREFIX } = process.env;
 
     before(async () => {
-      process.env.AUTH0_ISSUER_BASE_URL = 'https://dummy.eu.auth0.com';
-      process.env.WHYD_URL_PREFIX = 'http://localhost';
+      setEnv({
+        AUTH0_ISSUER_BASE_URL: 'https://dummy.eu.auth0.com',
+        WHYD_URL_PREFIX: 'http://localhost',
+      });
       server = await startServer({ withAuth0: true });
     });
 
     after(async () => {
-      restoreEnv({ AUTH0_ISSUER_BASE_URL, WHYD_URL_PREFIX });
+      setEnv({ AUTH0_ISSUER_BASE_URL, WHYD_URL_PREFIX });
       await server.stop();
     });
 
-    for (const [method, path] of LEGACY_ROUTES) {
-      it(`responds with 404 to ${method} ${path}`, async () => {
-        const { status } = await server.request(method, path);
+    for (const [method, url] of LEGACY_REQUESTS) {
+      it(`responds with 404 to ${method} ${url}`, async () => {
+        const { status } = await server.request(method, url);
         assert.equal(status, 404);
       });
     }
@@ -115,11 +127,6 @@ describe('legacy authentication routes', () => {
     it('lets Auth0 handle GET /login', async () => {
       const { body } = await server.request('GET', '/login');
       assert.equal(body, 'auth0');
-    });
-
-    it('keeps GET /register, to finalize signups from Auth0', async () => {
-      const { body } = await server.request('GET', '/register');
-      assert.equal(body, 'legacy');
     });
   });
 
@@ -133,11 +140,10 @@ describe('legacy authentication routes', () => {
 
     after(() => server.stop());
 
-    for (const [method, path] of LEGACY_ROUTES) {
-      it(`keeps ${method} ${path}`, async () => {
-        const { status, body } = await server.request(method, path);
+    for (const [method, url] of LEGACY_REQUESTS) {
+      it(`keeps ${method} ${url}`, async () => {
+        const { status } = await server.request(method, url);
         assert.equal(status, 200);
-        assert.equal(body, 'legacy');
       });
     }
   });

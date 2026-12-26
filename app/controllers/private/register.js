@@ -246,7 +246,9 @@ exports.controller = async function (request, getParams, response, features) {
         'Oops, your registration failed... Please reach out to contact@openwhyd.org',
       );
     }
-  } else if (request.method.toLowerCase() === 'post')
+  } else if (features.auth && request.method.toLowerCase() === 'post')
+    response.notFound(); // signups are managed by Auth0
+  else if (request.method.toLowerCase() === 'post')
     // sent by (new) register form
     exports.registerInvitedUser(request, request.body, response);
   else inviteController.renderRegisterPage(request, getParams, response);
