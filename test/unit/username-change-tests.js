@@ -17,6 +17,8 @@ describe('username change', function () {
   let patchError;
   let savedUpdates;
   let loggedTraces;
+  let userExists;
+  let onPatch;
 
   beforeEach(() => {
     originals = {
@@ -28,15 +30,23 @@ describe('username change', function () {
     patchError = null;
     savedUpdates = [];
     loggedTraces = [];
+    userExists = true;
+    onPatch = () => {};
     auth0Lib.Auth0Wrapper = class {
       async patchUser() {
+        onPatch();
         if (patchError) throw new Error(patchError);
       }
     };
     mongodb.collections = {
       user: {
         findOne: (query, cb) =>
-          cb(null, query._id ? { _id: USER_ID, name: 'test' } : null),
+          cb(
+            null,
+            query._id && userExists
+              ? { _id: USER_ID, name: 'test', pl: [] }
+              : null,
+          ),
       },
     };
     userModel.save = (user, cb) => {
@@ -77,6 +87,18 @@ describe('username change', function () {
     const result = await setHandle('john');
     assert.equal(result.handle, 'john');
     assert.equal(savedUpdates.length, 1);
+  });
+
+  it('should only write the handle, to keep changes made in the meantime', async () => {
+    await setHandle('john');
+    assert.deepEqual(savedUpdates, [{ _id: USER_ID, handle: 'john' }]);
+  });
+
+  it('should not recreate an account deleted while waiting for Auth0', async () => {
+    onPatch = () => (userExists = false);
+    const result = await setHandle('john');
+    assert.deepEqual(result, { error: 'user not found' });
+    assert.equal(savedUpdates.length, 0);
   });
 
   it('should still save and log when Auth0 fails for another reason', async () => {
