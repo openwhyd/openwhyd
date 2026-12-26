@@ -744,22 +744,27 @@ exports.setHandle = function (features, uId, username, handler) {
   if (USERNAME_RESERVED[username])
     return res({ error: 'This username is reserved' });
 
-  exports.fetchByHandle(username, function (user) {
+  exports.fetchByHandle(username, async function (user) {
     if (user && '' + user._id != '' + uId)
-      res({ error: 'This username is taken by another user' });
-    else
-      fetch({ _id: uId }, async function (err, user) {
+      return res({ error: 'This username is taken by another user' });
+    // Auth0 may know usernames that are not stored in our database
+    // => ask Auth0 first, to not save a username that it would reject
+    const auth = await features.auth?.setUserHandle(uId, username);
+    if (auth?.usernameTaken)
+      return res({ error: 'This username is taken by another user' });
+    // only write the handle, without upsert: the account may have been
+    // modified or deleted while we were waiting for Auth0
+    exports.updateAndFetch(
+      { _id: ObjectId('' + uId) },
+      { $set: { handle: username } },
+      null,
+      function (err, user) {
         if (err) return res({ error: err });
-        // Auth0 may know usernames that are not stored in our database
-        // => ask Auth0 first, to not save a username that it would reject
-        const auth = await features.auth?.setUserHandle(uId, username);
-        if (auth?.usernameTaken)
-          return res({ error: 'This username is taken by another user' });
-        user.handle = username;
-        exports.save(user, function () {
-          handler({ ok: 1, user: user, username: username, handle: username });
-        });
-      });
+        if (!user) return res({ error: 'user not found' });
+        searchModel.indexTyped('user', user);
+        res({ ok: 1, user: user, username: username, handle: username });
+      },
+    );
   });
 };
 
