@@ -18,23 +18,21 @@ describe('username change', function () {
   let savedUpdates;
   let loggedTraces;
   let userExists;
-  let onPatch;
+  let deletedBeforeWrite;
 
   beforeEach(() => {
     originals = {
       Auth0Wrapper: auth0Lib.Auth0Wrapper,
       collections: mongodb.collections,
-      save: userModel.save,
       trace: console.trace,
     };
     patchError = null;
     savedUpdates = [];
     loggedTraces = [];
     userExists = true;
-    onPatch = () => {};
+    deletedBeforeWrite = false;
     auth0Lib.Auth0Wrapper = class {
       async patchUser() {
-        onPatch();
         if (patchError) throw new Error(patchError);
       }
     };
@@ -47,11 +45,16 @@ describe('username change', function () {
               ? { _id: USER_ID, name: 'test', pl: [] }
               : null,
           ),
+        updateOne: (query, update, options, cb) => {
+          if (deletedBeforeWrite) userExists = false;
+          // like MongoDB: only writes a missing document if upsert is set
+          if (userExists || options.upsert) {
+            savedUpdates.push(update);
+            userExists = true;
+          }
+          cb(null);
+        },
       },
-    };
-    userModel.save = (user, cb) => {
-      savedUpdates.push(user);
-      cb(user);
     };
     console.trace = (...args) => loggedTraces.push(args);
   });
@@ -59,7 +62,6 @@ describe('username change', function () {
   afterEach(() => {
     auth0Lib.Auth0Wrapper = originals.Auth0Wrapper;
     mongodb.collections = originals.collections;
-    userModel.save = originals.save;
     console.trace = originals.trace;
   });
 
@@ -91,11 +93,11 @@ describe('username change', function () {
 
   it('should only write the handle, to keep changes made in the meantime', async () => {
     await setHandle('john');
-    assert.deepEqual(savedUpdates, [{ _id: USER_ID, handle: 'john' }]);
+    assert.deepEqual(savedUpdates, [{ $set: { handle: 'john' } }]);
   });
 
-  it('should not recreate an account deleted while waiting for Auth0', async () => {
-    onPatch = () => (userExists = false);
+  it('should not recreate an account deleted before the handle is written', async () => {
+    deletedBeforeWrite = true;
     const result = await setHandle('john');
     assert.deepEqual(result, { error: 'user not found' });
     assert.equal(savedUpdates.length, 0);

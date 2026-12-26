@@ -752,15 +752,19 @@ exports.setHandle = function (features, uId, username, handler) {
     const auth = await features.auth?.setUserHandle(uId, username);
     if (auth?.usernameTaken)
       return res({ error: 'This username is taken by another user' });
-    // read the user after that call, and only write its handle: the account
-    // may have been modified or deleted while we were waiting for Auth0
-    fetch({ _id: uId }, function (err, user) {
-      if (err) return res({ error: err });
-      if (!user) return res({ error: 'user not found' });
-      exports.save({ _id: user._id, handle: username }, function (user) {
+    // only write the handle, without upsert: the account may have been
+    // modified or deleted while we were waiting for Auth0
+    exports.updateAndFetch(
+      { _id: ObjectId('' + uId) },
+      { $set: { handle: username } },
+      null,
+      function (err, user) {
+        if (err) return res({ error: err });
+        if (!user) return res({ error: 'user not found' });
+        searchModel.indexTyped('user', user);
         res({ ok: 1, user: user, username: username, handle: username });
-      });
-    });
+      },
+    );
   });
 };
 
