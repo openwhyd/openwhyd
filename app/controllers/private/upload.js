@@ -30,7 +30,7 @@ const ERR_IMAGE_PROCESSING =
   'This image could not be processed. Please try another one.';
 
 // comma-separated list of up to 5 sizes, e.g. "180x", "x90" or "300x300"
-const THUMB_DIM = String.raw`(?:\d{1,4}x?\d{0,4}|x\d{1,4})`;
+const THUMB_DIM = String.raw`(?:\d{1,4}(?:x\d{0,4})?|x\d{1,4})`;
 const VALID_THUMB_DIMS = new RegExp(`^${THUMB_DIM}(?:,${THUMB_DIM}){0,4}$`);
 
 /**

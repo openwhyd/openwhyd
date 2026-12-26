@@ -57,6 +57,7 @@ describe('upload: thumbnail dimensions', function () {
     () => ['180x'],
     () => '1x,2x,3x,4x,5x,6x',
     () => '100000x',
+    () => '10000',
   ]) {
     it(`rejects ${String(invalid).replace(/^.*?=> /, '')}`, async function () {
       const marker = path.join(dir, 'injected');
