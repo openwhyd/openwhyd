@@ -49,19 +49,42 @@ exports.email = function (
       text: textContent,
     }),
   })
-    .then((response) => {
-      // Check if response is ok before trying to parse JSON
-      if (!response.ok) {
-        console.error(`[EMAIL] error status: ${response.status}`);
-      }
-      // Only try to parse JSON for successful responses
-      return response.text();
-    })
-    .then((text) => {
+    .then((response) =>
+      response.text().then((text) => ({
+        ok: response.ok,
+        status: response.status,
+        text,
+      })),
+    )
+    .then(({ ok, status, text }) => {
       console.log('[EMAIL] raw response:', text);
-      return text ? JSON.parse(text) : {}; // Handle empty responses
-    })
-    .then((res) => {
+      if (!ok) {
+        console.error(`[EMAIL] error status: ${status}`);
+      }
+
+      let parsed = null;
+      if (text) {
+        try {
+          parsed = JSON.parse(text);
+        } catch {
+          // Non-JSON response (e.g. HTML error page from gateway)
+        }
+      }
+
+      if (!ok) {
+        const detail =
+          (parsed && parsed.message) ||
+          (text ? text.slice(0, 200) : '(empty body)');
+        throw new Error(`MailerSend API error ${status}: ${detail}`);
+      }
+
+      if (text && parsed === null) {
+        throw new Error(
+          `MailerSend API returned non-JSON response (${status}): ${text.slice(0, 200)}`,
+        );
+      }
+
+      const res = parsed || {};
       if (res.message) throw new Error(res.message);
       callback?.({ ok: true });
     })
