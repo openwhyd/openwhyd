@@ -27,7 +27,8 @@ Guidelines for AI agents (and humans) changing Openwhyd. See also [docs/CONTRIBU
 ### Investigating a failed Cypress test in CI
 
 - Use the Cypress Cloud MCP server (declared in `.mcp.json`, or the "Cypress Cloud" connector / plugin), project id `8mw8bh`. Don't wait for the whole CI run: each GitHub job log is available as soon as its job ends.
-- Find runs by branch (`cypress_get_runs`): on pull requests, the recorded commit is GitHub's merge commit, not the branch head.
+- Take the run URL from the failing GitHub job's log (`Recorded Run: https://cloud.cypress.io/...`), and pass it to the tools as `run_url`.
+- Before the job ends, find runs by branch (`cypress_get_runs`), with care: `Cypress E2E tests` and `Auth tests` both record to this project, and each re-run or push adds runs. Match `ci_build_id` (it contains the GitHub run id; E2E ids start with `githubActions-`) and `created_at`. On pull requests, the recorded commit is GitHub's merge commit, not the branch head.
 - Then `cypress_get_failed_tests`, `cypress_get_test_screenshots`, and `cypress_get_test` with `include_previous_runs` to compare with `main`.
 - MCP doesn't expose Test Replay (commands, network, console): give the human the replay link and ask for what's needed. The `cy-cloud` CLI can read it, if `cloud.cypress.io` is reachable and `CYPRESS_CLOUD_TOKEN` is set. Never ask to paste a token in a chat.
 - Don't call a failure flaky or push a fix before comparing with a control run and verifying the cause. Revert attempts that didn't help.
