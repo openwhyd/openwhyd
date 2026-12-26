@@ -12,7 +12,7 @@ var magickCommand = function (obj) {
   };
   obj.resize = function (width, height) {
     const wh = width + 'x' + height;
-    return obj; // TEMPORARY mutation: no resize, to check that tests notice
+    return obj.makeArgs(['-resize', wh]);
   };
   obj.crop = function (width, height) {
     const wh = width + 'x' + height;
