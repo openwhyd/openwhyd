@@ -748,12 +748,16 @@ exports.setHandle = function (features, uId, username, handler) {
     if (user && '' + user._id != '' + uId)
       res({ error: 'This username is taken by another user' });
     else
-      fetch({ _id: uId }, function (err, user) {
+      fetch({ _id: uId }, async function (err, user) {
         if (err) return res({ error: err });
+        // Auth0 may know usernames that are not stored in our database
+        // => ask Auth0 first, to not save a username that it would reject
+        const auth = await features.auth?.setUserHandle(uId, username);
+        if (auth?.usernameTaken)
+          return res({ error: 'This username is taken by another user' });
         user.handle = username;
         exports.save(user, function () {
           handler({ ok: 1, user: user, username: username, handle: username });
-          features.auth?.setUserHandle(uId, username);
         });
       });
   });
