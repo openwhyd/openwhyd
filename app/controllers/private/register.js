@@ -202,6 +202,29 @@ exports.registerInvitedUser = async function (request, user, response) {
 };
 
 /**
+ * Returns the username chosen on Auth0 if it can be used as a handle, or undefined.
+ * When undefined, the user can still pick a handle from their settings.
+ * @param {import('../../lib/my-http-wrapper/http/AuthFeatures.js').OpenwhydUser} newUser
+ * @returns {Promise<string | undefined>}
+ */
+async function getHandleForNewUser({ id, username }) {
+  if (!username) return undefined;
+  const { handle, error } = userModel.validateHandle(username);
+  if (!handle) {
+    console.warn(`[register] username of new user ${id} not saved: ${error}`);
+    return undefined;
+  }
+  const owner = await new Promise((resolve) =>
+    userModel.fetchByHandle(handle, resolve),
+  );
+  if (owner) {
+    console.warn(`[register] username of new user ${id} not saved: taken`);
+    return undefined;
+  }
+  return handle;
+}
+
+/**
  * Handler of API route used for user registration / signup.
  * @param {*} request
  * @param {*} getParams
@@ -223,13 +246,14 @@ exports.controller = async function (request, getParams, response, features) {
       response.renderHTML(htmlRedirect('/'));
       return;
     }
+    const { username, ...newUser } = newUserFromAuth0;
     console.log(
-      `New user from Auth0, id: ${newUserFromAuth0.id}, handle: ${newUserFromAuth0.name}`,
+      `New user from Auth0, id: ${newUser.id}, username: ${username}`,
     );
+    const handle = await getHandleForNewUser(newUserFromAuth0);
     // finalize user signup from Auth0, by persisting them into our database
-    const storedUser = await new Promise(
-      (resolve) => userModel.save(newUserFromAuth0, resolve),
-      // TODO: save newUserFromAuth0.name as storedUser.handle?
+    const storedUser = await new Promise((resolve) =>
+      userModel.save({ ...newUser, ...(handle && { handle }) }, resolve),
     );
     if (storedUser) {
       console.log(
