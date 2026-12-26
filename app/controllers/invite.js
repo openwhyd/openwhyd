@@ -188,7 +188,7 @@ const submitInvites = async function (request, reqParams, response) {
   } else response.badRequest();
 };
 
-exports.controller = async function (request, reqParams, response, error) {
+exports.controller = async function (request, reqParams, response, features) {
   request.logToConsole('invite.controller' /*, request.method*/);
   reqParams = reqParams || {};
   if (request.method.toLowerCase() === 'post')
@@ -213,7 +213,11 @@ exports.controller = async function (request, reqParams, response, error) {
       sTk +
       '" />\').appendTo("form");';
     response.legacyRender(js, null, { 'content-type': 'text/javascript' });
+  } else if (features?.auth && reqParams.inviteCode) {
+    // the legacy signup form can't be used when Auth0 is enabled
+    const loggedUser = await request.getUser();
+    response.redirect(loggedUser ? '/' : '/signup');
   } else if (reqParams.inviteCode || request.url.startsWith('/signup'))
-    exports.renderRegisterPage(request, reqParams, response, error);
+    exports.renderRegisterPage(request, reqParams, response);
   else await renderInviteForm(request, reqParams, response);
 };

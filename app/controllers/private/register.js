@@ -251,5 +251,9 @@ exports.controller = async function (request, getParams, response, features) {
   else if (request.method.toLowerCase() === 'post')
     // sent by (new) register form
     exports.registerInvitedUser(request, request.body, response);
+  else if (features.auth)
+    // the legacy signup form can't be used when Auth0 is enabled.
+    // note: don't redirect to /signup, to prevent an infinite loop if Auth0's session can't be read
+    response.redirect('/');
   else inviteController.renderRegisterPage(request, getParams, response);
 };
