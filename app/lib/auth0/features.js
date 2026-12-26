@@ -45,12 +45,20 @@ exports.makeAuthFeatures = (env) => {
       await auth0.sendPasswordChangeRequest(email);
     },
 
+    /**
+     * @param {string} userId
+     * @param {string} username
+     * @returns {Promise<{ usernameTaken: boolean }>} usernameTaken is true if Auth0 already has that username for another account.
+     */
     async setUserHandle(userId, username) {
-      await auth0
-        .patchUser(userId, { username })
-        .catch((err) =>
-          console.trace('failed to send username change to Auth0:', err),
-        );
+      try {
+        await auth0.patchUser(userId, { username });
+      } catch (err) {
+        if (err.message.endsWith('The specified new username already exists'))
+          return { usernameTaken: true }; // expected user error => not logged
+        console.trace('failed to send username change to Auth0:', err);
+      }
+      return { usernameTaken: false };
     },
 
     async setUserEmail(userId, email) {

@@ -1,3 +1,10 @@
+## [1.66.2](https://github.com/openwhyd/openwhyd/compare/v1.66.1...v1.66.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **user:** tell the user when their new username is already taken in Auth0 ([#1020](https://github.com/openwhyd/openwhyd/issues/1020)) ([8bb6377](https://github.com/openwhyd/openwhyd/commit/8bb63774e96e84f4543c8b4cef4b3aed9dfce5fd))
+
 ## [1.66.1](https://github.com/openwhyd/openwhyd/compare/v1.66.0...v1.66.1) (2026-12-26)
 
 
