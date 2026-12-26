@@ -6,9 +6,23 @@ context('Openwhyd with auth0', () => {
     cy.url().should('include', 'auth0.com/');
   });
 
-  // TODO: fix and unskip
-  it.skip('forbids legacy login', function () {
-    cy.loginAsAdmin(); // passes credentials to the legacy login endpoint
-    cy.get('#signup').should('be.visible');
+  it('forbids legacy login', function () {
+    cy.fixture('users.js').then(({ admin }) => {
+      cy.request({
+        method: 'POST', // GET /login is handled by Auth0
+        url: '/login',
+        form: true,
+        body: {
+          action: 'login',
+          ajax: 1,
+          includeUser: 1,
+          email: admin.email,
+          md5: admin.md5,
+        },
+        failOnStatusCode: false,
+      })
+        .its('status')
+        .should('equal', 404);
+    });
   });
 });

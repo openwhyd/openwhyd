@@ -1,5 +1,7 @@
 ## Legacy (pre-Auth0) login flow
 
+> This flow only works on servers that run **without** the `AUTH0_*` env vars. When Auth0 is enabled, `POST /login`, `POST /register` and `/password` respond with a 404 status.
+
 - the user arrives on https://openwhyd.org/login
 - when the user submits the form with their email and password, that password is turned into a md5 hash, and the whole form is submitted through a HTTP POST request to the `/login` API endpoint
 - as defined in [`/config/app.route`](../config/app.route), this endpoint leads to [`app/controllers/api/login.js`](/app/controllers/api/login.js)
