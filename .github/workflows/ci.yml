@@ -216,7 +216,7 @@ jobs:
       - name: Check GitHub raw file access
         continue-on-error: true
         run: >
-          curl -sSL --max-time 20 -o /dev/null
+          curl -sSL --proto '=https' --proto-redir '=https' --max-time 20 -o /dev/null
           -w 'status=%{http_code} type=%{content_type} bytes=%{size_download}\n'
           https://github.com/openwhyd/openwhyd/raw/241a6f1025ba601a4f63d730d41690474db6a8c2/public/html/test-resources/sample-15s.mp3
       - name: Run Cypress tests against Openwhyd server

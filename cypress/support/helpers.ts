@@ -1,6 +1,8 @@
-// served by the app under test: tests must not depend on a remote host to play it
+// Served by the app under test: tests must not depend on a remote host to play it.
+// 127.0.0.1 instead of localhost: a track URL on the app's own origin would be
+// handled as an internal link, not as an external track.
 export const SAMPLE_MP3_URL =
-  'http://localhost:8080/html/test-resources/sample-15s.mp3';
+  'http://127.0.0.1:8080/html/test-resources/sample-15s.mp3';
 
 // cf https://stackoverflow.com/a/73955233/592254
 export function repeatRequest({ url, until }) {
