@@ -65,6 +65,6 @@ jQuery dialogs in `public/html/dlg*.html` and scripts in `public/js/`:
 ## Pull requests
 
 - Follow `.github/pull_request_template.md`, and keep the PR description in sync when the approach changes.
-- After opening a PR, and after each push, don't wait to be asked: wait for the CI checks and automated reviews (e.g. Greptile), then handle every failed check and review finding before reporting the PR as ready. Reviews arrive a few minutes after the push, as inline comments and a summary comment.
+- After opening a PR, and after each push, don't wait to be asked: wait for the CI checks and automated reviews (e.g. Greptile), then handle every failed check and review finding before reporting the PR as ready. Reviews take a few minutes, and come as inline comments and a summary comment. Greptile may only review when the PR is opened, not later pushes: check which commit it reviewed.
 - Fix each valid finding (or explain why not), and answer in its thread, saying what was fixed and how it's tested.
 - If the PR was merged before a fix was pushed, open a follow-up PR and tell the human.
