@@ -1,4 +1,7 @@
 const childProcess = require('child_process');
+const { findCommand } = require('./findCommand');
+
+const gmPath = findCommand('gm');
 
 exports.createCommand = function (input) {
   return magickCommand({ input: input });
@@ -39,11 +42,10 @@ var magickCommand = function (obj) {
   };
   obj.__run = function (cmd, args, callback) {
     args.unshift(cmd);
-    cmd = 'gm';
-    const command = cmd + ' ' + args.join(' '); // for logs only
+    const command = 'gm ' + args.join(' '); // for logs only
     console.log('running command: ' + command);
     // no shell: arguments must never be interpreted as commands
-    childProcess.execFile(cmd, args, function (error, stdout, stderr) {
+    childProcess.execFile(gmPath, args, function (error, stdout, stderr) {
       if (error) {
         const details = `${stderr || error.message || error}`
           .trim()
