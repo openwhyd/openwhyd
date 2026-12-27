@@ -3,25 +3,30 @@
 const http = require('http');
 const fs = require('fs');
 const child_process = require('child_process');
+const { findCommand } = require('./findCommand');
 
 let USE_GRAPHICS_MAGICK = true; // previously process.env.WHYD_USE_GRAPHICS_MAGICK
 
-// returns a version string from cmd's stdout, or undefined if cmd could not be run
-function getVersion(cmd) {
+// returns a version string from the command's stdout, or undefined if it could not be run
+function getVersion(commandPath, arg) {
+  if (!commandPath) return undefined;
   try {
-    return child_process.execSync(cmd).toString().split('\n')[0];
+    return child_process
+      .execFileSync(commandPath, [arg])
+      .toString()
+      .split('\n')[0];
   } catch (e) {
     // let the function return undefined
   }
 }
 
 // detect graphicsmagick
-const gmVersion = getVersion('gm -version');
+const gmVersion = getVersion(findCommand('gm'), '-version');
 if (gmVersion) {
   console.log('[my.img] detected', gmVersion);
 } else {
   USE_GRAPHICS_MAGICK = false;
-  const imVersion = getVersion('convert --version');
+  const imVersion = getVersion(findCommand('convert'), '--version');
   if (imVersion) {
     console.log(
       '[my.img] detected',
@@ -74,6 +79,7 @@ if (USE_GRAPHICS_MAGICK) {
       });
   };
 } else {
+  const convertPath = findCommand('convert');
   exports.makeThumb = function (
     imgPath,
     thumbOutput,
@@ -82,10 +88,15 @@ if (USE_GRAPHICS_MAGICK) {
     endListener,
   ) {
     if (!width && !height) return;
+    if (!convertPath) {
+      const error = new Error('graphicsmagick or imagemagick is not installed');
+      if (endListener) process.nextTick(endListener, error);
+      return;
+    }
     const geometry = height ? `${width || ''}x${height}` : `${width}`;
     // no shell: arguments must never be interpreted as commands
     child_process.execFile(
-      'convert',
+      convertPath,
       [imgPath, '-resize', geometry, thumbOutput],
       function (error, stdout, stderr) {
         if (error)

@@ -20,7 +20,17 @@ CHECKS=$(gh api "$REPO/commits/$SHA/check-runs?per_page=100" \
 FAILED=$(echo "$CHECKS" | grep -vE '^(success|skipped|neutral|queued|in_progress|waiting|pending|requested)' || true)
 RUNNING=$(echo "$CHECKS" | grep -E '^(queued|in_progress|waiting|pending|requested)' || true)
 
-if [ -n "$FAILED" ]; then echo "--- failed checks:"; echo "$FAILED"; fi
+if [ -n "$FAILED" ]; then
+  echo "--- failed checks:"
+  while IFS=$'\t' read -r CONCLUSION NAME ID; do
+    echo "$CONCLUSION $NAME $ID"
+    # e.g. conditions and issues reported by SonarCloud
+    gh api "$REPO/check-runs/$ID" --jq '.output.summary // "" | split("\n")[] | select(test("required"))
+      | gsub("!\\[\\]\\([^)]*\\)"; "") | gsub("\\]\\([^)]*\\)"; "]") | "  \(.[0:200])"' || true
+    gh api "$REPO/check-runs/$ID/annotations?per_page=10" --jq '.[]
+      | "  \(.path):\(.start_line) \((.title // "") + " " + .message | split("\n")[0] | .[0:200])"' || true
+  done <<< "$FAILED"
+fi
 
 # review comments that nobody answered yet
 COMMENTS=$(gh api "$REPO/pulls/$PR/comments?per_page=100" --jq '
