@@ -23,7 +23,7 @@ const {
 const { ImageStorage } = require('../infrastructure/ImageStorage.js');
 
 const crypto = require('crypto');
-const util = require('util');
+const util = require('node:util');
 
 const USERNAME_REGEX = /^[a-z0-9]+[a-z0-9_\-.]+[a-z0-9]+$/i;
 const USERNAME_MIN_LENGTH = 3;
@@ -414,18 +414,11 @@ exports.save = function (pUser, handler) {
 };
 
 /**
- * Delete a user account, and all the data attached to it.
  * @param {{ auth?: import('../lib/my-http-wrapper/http/AuthFeatures').AuthFeatures }} features
- * @param {{ _id: import('mongodb').ObjectId | string }} criteria
- * @param {(result: { _id?: import('mongodb').ObjectId, error?: string }) => void} [handler] - called when the deletion is complete, or has failed
+ * @param {string} uId
+ * @returns {Promise<{ error?: string }>} never rejects
  */
-exports.delete = async function (features, criteria, handler) {
-  const _id = toObjectIdOrNull(criteria?._id);
-  if (!_id) {
-    handler?.({ error: '_id not found' });
-    return;
-  }
-  const uId = _id.toString();
+async function deleteAccount(features, uId) {
   const deleteUserAccount = makeDeleteUserAccount({
     collections: mongodb.collections,
     deleteFromSearchIndex: util.promisify(searchModel.deleteUserDocs),
@@ -437,16 +430,29 @@ exports.delete = async function (features, criteria, handler) {
   });
   try {
     await deleteUserAccount(uId);
+    return {};
   } catch (err) {
-    if (err instanceof UserNotFoundError) {
-      handler?.({ error: err.message });
-      return;
-    }
+    if (err instanceof UserNotFoundError) return { error: err.message };
     console.error(`[user.delete] failed for uId ${uId}: ${err.message}`);
-    handler?.({ error: exports.ACCOUNT_DELETION_FAILED });
+    return { error: exports.ACCOUNT_DELETION_FAILED };
+  }
+}
+
+/**
+ * Delete a user account, and all the data attached to it.
+ * @param {Parameters<typeof deleteAccount>[0]} features
+ * @param {{ _id: import('mongodb').ObjectId | string }} criteria
+ * @param {(result: { _id?: import('mongodb').ObjectId, error?: string }) => void} handler - called when the deletion is complete, or has failed
+ */
+exports.delete = function (features, criteria, handler) {
+  const _id = toObjectIdOrNull(criteria?._id);
+  if (!_id) {
+    handler({ error: '_id not found' });
     return;
   }
-  handler?.({ _id });
+  deleteAccount(features, _id.toString())
+    .then((result) => handler(result.error ? result : { _id }))
+    .catch((err) => console.error(`[user.delete] handler: ${err.message}`));
 };
 
 exports.ACCOUNT_DELETION_FAILED =

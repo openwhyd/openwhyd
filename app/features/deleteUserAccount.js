@@ -78,6 +78,37 @@ async function getOwnedProfileImages(userCollection, user) {
   return paths;
 }
 
+/**
+ * Likes (and reposts) of a post are grouped in a single notification, with their
+ * number (`n`), the list of users, and the last one (`uIdLast`).
+ * => update these fields instead of deleting the likes of other users.
+ * @param {import('mongodb').Collection<any>} notifCollection
+ * @param {string} uId - id of the user to remove
+ */
+async function removeFromGroupedNotifs(notifCollection, uId) {
+  const ids = [uId, new ObjectId(uId)];
+  const notifs = await notifCollection
+    .find({
+      $or: ['lov', 'reposters', 'uIdLast'].map((field) => ({
+        [field]: { $in: ids },
+      })),
+    })
+    .toArray();
+  for (const { _id, n, ...notif } of notifs) {
+    const field = notif.lov ? 'lov' : 'reposters';
+    const users = notif[field] ?? [];
+    const others = users.filter((id) => String(id) !== uId);
+    const newCount = n - (users.length - others.length);
+    if (others.length === 0 || newCount < 1)
+      await notifCollection.deleteOne({ _id });
+    else
+      await notifCollection.updateOne(
+        { _id },
+        { $set: { [field]: others, n: newCount, uIdLast: others.at(-1) } },
+      );
+  }
+}
+
 /** @param {Dependencies} dependencies */
 exports.makeDeleteUserAccount =
   ({
@@ -159,14 +190,10 @@ exports.makeDeleteUserAccount =
 
     // 5. notifications: emitted by the user, then received by the user
     await collections.notif.deleteMany({
-      $or: [
-        { _id: `/u/${uId}` },
-        { uIdLast: { $in: [uId, _id] } },
-        { img: `/img/u/${uId}` },
-      ],
+      $or: [{ _id: `/u/${uId}` }, { img: `/img/u/${uId}` }],
     });
-    for (const field of ['lov', 'reposters', 'uId'])
-      await collections.notif.updateMany({ [field]: uId }, pullUser(field));
+    await removeFromGroupedNotifs(collections.notif, uId);
+    await collections.notif.updateMany({ uId }, pullUser('uId'));
     await collections.notif.deleteMany({ uId: { $size: 0 } });
     clearNotifsCache();
 

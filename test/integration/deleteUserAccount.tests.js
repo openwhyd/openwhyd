@@ -1,9 +1,9 @@
 //@ts-check
 
-const assert = require('assert');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const { ObjectId } = require('mongodb');
 const { initMongoDb } = require('../mongodb-client'); // uses MONGODB_HOST, MONGODB_PORT, MONGODB_USER, MONGODB_PASS, MONGODB_DATABASE env vars
 const { resetTestDb } = require('../fixtures.js');
@@ -83,7 +83,27 @@ const TEST_DATA = {
   ],
   notif: [
     { _id: `/u/${LEAVER}`, name: 'leaver', uId: [OTHER] },
-    { _id: `${OTHER_POST}/loves`, uIdLast: LEAVER, uId: [OTHER] },
+    {
+      _id: `${OTHER_POST}/loves`,
+      lov: [THIRD, LEAVER],
+      n: 2,
+      uIdLast: LEAVER,
+      uId: [OTHER],
+    },
+    {
+      _id: `${OTHER_REPOST}/loves`,
+      lov: [LEAVER],
+      n: 1,
+      uIdLast: LEAVER,
+      uId: [OTHER],
+    },
+    {
+      _id: `${OTHER_POST}/reposts`,
+      reposters: [LEAVER, THIRD],
+      n: 2,
+      uIdLast: THIRD,
+      uId: [OTHER],
+    },
     { _id: `${OTHER_POST}/comments`, img: `/img/u/${LEAVER}`, uId: [OTHER] },
     { _id: `${LEAVER_POST}/loves`, uIdLast: OTHER, uId: [LEAVER] },
     { _id: `/u/${OTHER}`, name: 'other', uId: [LEAVER, THIRD] },
@@ -172,6 +192,20 @@ describe('deleteUserAccount', function () {
     assert.equal(repost.repost, undefined);
     assert.deepEqual(await dump('notif'), [
       { _id: `/u/${OTHER}`, name: 'other', uId: [THIRD] },
+      {
+        _id: `${OTHER_POST}/loves`,
+        lov: [THIRD],
+        n: 1,
+        uIdLast: THIRD,
+        uId: [OTHER],
+      },
+      {
+        _id: `${OTHER_POST}/reposts`,
+        reposters: [THIRD],
+        n: 1,
+        uIdLast: THIRD,
+        uId: [OTHER],
+      },
     ]);
   });
 

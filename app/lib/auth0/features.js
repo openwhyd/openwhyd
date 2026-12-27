@@ -88,7 +88,10 @@ exports.makeAuthFeatures = (env) => {
      * @throws {ManagementApiError} if the user could not be deleted from Auth0
      */
     async deleteUser(userId) {
-      await auth0.deleteUser(userId);
+      await auth0.deleteUser(userId).catch((err) => {
+        // already deleted, e.g. when retrying after another step of the deletion failed
+        if (err.statusCode !== 404) throw err;
+      });
     },
   };
 };
