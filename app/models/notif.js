@@ -14,6 +14,12 @@ const userModel = require('./user.js');
 
 exports.userNotifsCache = {}; // uId -> { t, notifs: [pId, topic, t, lastAuthor, n] }
 
+/**
+ * Notifications being fetched from the db, by user id.
+ * @type {Map<string, Promise<any[]>>}
+ */
+const pendingFetches = new Map();
+
 const db = mongodb.collections;
 
 /**
@@ -51,9 +57,10 @@ function cacheUserNotifs(uId, notifs) {
 }
 
 function invalidateUserNotifsCache(uId) {
-  if (uId.splice)
-    for (const i in uId) delete exports.userNotifsCache['' + uId[i]];
-  else delete exports.userNotifsCache['' + uId]; // => force fetch on next request
+  for (const id of uId.splice ? uId : [uId]) {
+    delete exports.userNotifsCache['' + id]; // => force fetch on next request
+    pendingFetches.delete('' + id); // its result may be outdated already
+  }
 }
 
 function detectTo(p) {
@@ -155,12 +162,13 @@ exports.clearUserNotifsForPost = async function (uId, pId) {
 /** WARNING: for automated tests only. */
 exports.clearAllNotifs = () =>
   db['notif'].deleteMany({}).then(() => {
-    exports.userNotifsCache = {}; // => force fetch on next request
+    exports.clearNotifsCache();
   });
 
 /** Force fetching the notifications of all users on their next request. */
 exports.clearNotifsCache = () => {
   exports.userNotifsCache = {};
+  pendingFetches.clear();
 };
 
 /** @param {string} uId */
@@ -186,10 +194,16 @@ exports.clearUserNotifs = async function (uId, cb) {
 
 exports.fetchAllNotifs = () => db['notif'].find().toArray();
 
-exports.fetchUserNotifs = async function (uId, handler) {
+/** @param {string} uId */
+async function fetchUserNotifs(uId) {
   const results = await db['notif']
     .find({ uId: uId }, { sort: ['t', 'desc'] })
     .toArray();
+
+  // fetch all authors at once: some users have thousands of notifications
+  const authorIds = new Set(results.map(({ uIdLast }) => '' + uIdLast));
+  const authors = await userModel.fetchUserNamesByIds([...authorIds]);
+  const authorById = new Map(authors.map((author) => [author.id, author]));
 
   const notifs = [];
 
@@ -197,9 +211,7 @@ exports.fetchUserNotifs = async function (uId, handler) {
     let n = 0;
     if (('' + results[i]._id).endsWith('/loves')) n = results[i].n;
     else for (const j in results[i].uId) if (results[i].uId[j] == uId) n++;
-    const lastAuthor = await userModel.fetchAndProcessUserById(
-      results[i].uIdLast,
-    );
+    const lastAuthor = authorById.get('' + results[i].uIdLast);
     notifs.push({
       type: results[i].type,
       pId: '' + results[i]._id,
@@ -217,10 +229,32 @@ exports.fetchUserNotifs = async function (uId, handler) {
     });
   }
 
-  cacheUserNotifs(uId, notifs);
-  if (handler) handler(notifs);
   return notifs;
-};
+}
+
+/**
+ * Fetch the notifications of a user, then cache them.
+ * Simultaneous calls for the same user share the same fetch.
+ * @param {string} uId
+ */
+function fetchAndCacheUserNotifs(uId) {
+  const key = '' + uId;
+  const alreadyPending = pendingFetches.get(key);
+  if (alreadyPending !== undefined) return alreadyPending;
+
+  const fetching = fetchUserNotifs(uId);
+  pendingFetches.set(key, fetching);
+  // if notifications changed in the meantime, another fetch may have replaced this one
+  const isLatest = () => pendingFetches.get(key) === fetching;
+  return fetching
+    .then((notifs) => {
+      if (isLatest()) cacheUserNotifs(uId, notifs);
+      return notifs;
+    })
+    .finally(() => {
+      if (isLatest()) pendingFetches.delete(key);
+    });
+}
 
 exports.getUserNotifs = async function (uid, handler) {
   const cachedNotifs = exports.userNotifsCache[uid];
@@ -228,7 +262,8 @@ exports.getUserNotifs = async function (uid, handler) {
     handler?.(cachedNotifs.notifs, cachedNotifs.t);
     return cachedNotifs.notifs;
   } else {
-    const notifs = await exports.fetchUserNotifs(uid, handler);
+    const notifs = await fetchAndCacheUserNotifs(uid);
+    handler?.(notifs);
     return notifs;
   }
 };
