@@ -1,7 +1,8 @@
 # AGENTS.md
 
-Guidelines for AI agents (and humans) changing Openwhyd. See also [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md).
+Guidelines for AI agents (and humans) changing Openwhyd. See also [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md), and [docs/CODEBASE.md](docs/CODEBASE.md) to find where things are (routes, auth, db collections, tests...): read it before exploring the code.
 
+- [Saving time and tokens](#saving-time-and-tokens)
 - [Running and testing locally](#running-and-testing-locally)
 - [CI](#ci)
 - [Security: user data and files](#security-user-data-and-files)
@@ -9,10 +10,19 @@ Guidelines for AI agents (and humans) changing Openwhyd. See also [docs/CONTRIBU
 - [Logging (stderr triggers Datadog notifications)](#logging-stderr-triggers-datadog-notifications)
 - [Client code](#client-code)
 - [Pull requests](#pull-requests)
+- [Improving these guidelines](#improving-these-guidelines)
+
+## Saving time and tokens
+
+- Search first (`grep -n`), then read the relevant lines only. Don't print whole files or logs.
+- Lint changed files only, and errors only: `npx eslint --quiet <files>` (the codebase has many known warnings).
+- Filter test outputs: e.g. `npm run test:unit 2>&1 | grep -E "passing|failing|^ +[0-9]+\)"`, and print details of failures only.
+- Before pushing, review your own diff as Greptile would (edge cases, retries, letter case, lost parameters): each extra push costs a CI run and a review.
+- Never block the conversation while waiting for CI, cf [CI](#ci).
 
 ## Running and testing locally
 
-- Unit tests (no db needed): `npm run test:unit`. Lint: `make lint`, or `npx eslint <files>`, `npx prettier --check <files>` and `npx tsc --noEmit -p .` on changed files.
+- Unit tests (no db needed): `npm run test:unit`. Lint: `make lint`, or `npx eslint --quiet <files>`, `npx prettier --check <files>` and `npx tsc --noEmit -p .` on changed files.
 - API tests (`npm run test:api`) start their own server on port 8080, and `test/api-client.js` hardcodes that port. If the `openwhyd-web-1` container is running, test local changes by rebuilding it instead: `docker compose up --detach --build web`, then check that the container runs the new code (e.g. `docker exec openwhyd-web-1 grep -c <new identifier> /usr/src/app/<file>`), as a recreate can silently keep the old image.
 - Cypress: `CYPRESS_SKIP_APPLITOOLS_TESTS=true node_modules/.bin/cypress run --spec cypress/e2e/<spec>.ts` against the container. `public/` is baked into the image, so rebuild it after client changes. Delete `cypress/screenshots` and `cypress/videos` afterwards (they are not git-ignored).
 - The test db (`openwhyd_test`, mongo on port 27117) is reset by tests: don't keep data you care about there.
@@ -20,6 +30,9 @@ Guidelines for AI agents (and humans) changing Openwhyd. See also [docs/CONTRIBU
 
 ## CI
 
+- A CI run and Greptile's review take 3 to 4 minutes. Check them with `scripts/check-pr.sh <PR>`: it only prints failed checks and unanswered review comments, and exits with 2 while checks are running.
+- Don't wait with a long `sleep`. If your tools can run a command in the background and notify you, run this there: `until scripts/check-pr.sh <PR> > /tmp/pr.log; [ $? -ne 2 ]; do sleep 30; done; cat /tmp/pr.log`. Otherwise, make short calls (`sleep 45` at most, then one check), so that messages from the human can be answered in between.
+- In the meantime, tell the human that the PR is open, and carry on with the rest of the task, if any.
 - Cypress jobs pin the Chrome version in `.github/workflows/ci.yml`. If they fail with `Error: * is not a valid URL` while all tests pass, a new Chrome version broke Cypress: compare the `Browser:` versions with the last green run on `main`.
 - Codacy flags the lines you touch, including existing code: `==`, assignments in conditions (e.g. `--x === 0`), functions mixing `return x` and `return`. Get its issues with `curl "https://app.codacy.com/api/v3/analysis/organizations/gh/openwhyd/repositories/openwhyd/pull-requests/<PR>/issues?status=new"`.
 - API tests run in CI ("Integration tests" and "Docker tests" jobs): rely on them when running them locally is not possible.
@@ -64,8 +77,13 @@ jQuery dialogs in `public/html/dlg*.html` and scripts in `public/js/`:
 
 ## Pull requests
 
-- Follow `.github/pull_request_template.md`, and keep the PR description in sync when the approach changes.
-- After opening a PR, and after each push, don't wait to be asked: wait for the CI checks and automated reviews (e.g. Greptile), then handle every failed check and review finding before reporting the PR as ready. Reviews take a few minutes, and come as inline comments and a summary comment. Greptile may only review when the PR is opened, not later pushes: check which commit it reviewed.
+- Follow `.github/PULL_REQUEST_TEMPLATE.md`, and keep the PR description in sync when the approach changes.
+- After opening a PR, and after each push, don't wait to be asked: follow the CI checks and automated reviews (e.g. Greptile, cf [CI](#ci)), then handle every failed check and review finding before reporting the PR as ready. Reviews take a few minutes, and come as inline comments and a summary comment. Greptile may only review when the PR is opened, not later pushes: check which commit it reviewed.
 - Fix each valid finding (or explain why not), and answer in its thread, saying what was fixed and how it's tested.
 - If the PR was merged before a fix was pushed, open a follow-up PR and tell the human.
 - Temporary code pushed only to check something in CI (e.g. breaking a feature to make sure the tests catch it) goes in a **draft** PR, so that automated reviewers (Greptile, Codacy) don't review it for nothing. If the real PR is already open, use a separate draft PR, and close it once checked.
+
+## Improving these guidelines
+
+- At the end of a task, if something cost time or tokens and could be avoided next time (information that was hard to find, wrong command, avoidable CI run), suggest an update of this file or of `docs/CODEBASE.md` to the human, in one sentence.
+- This file is loaded in every conversation: keep it short. Put details in `docs/`, and remove what's obsolete.
