@@ -2,7 +2,7 @@
 
 # Prints a short summary of the CI checks and reviews of a pull request.
 # Usage: $ scripts/check-pr.sh <PR number>
-# Exit codes: 0 = all checks succeeded, 1 = some checks failed, 2 = still running
+# Exit codes: 0 = all checks succeeded, 1 = some checks failed (others may still be running), 2 = still running
 # Requires: gh (GitHub CLI), logged in
 
 set -euo pipefail
@@ -30,10 +30,12 @@ COMMENTS=$(gh api "$REPO/pulls/$PR/comments?per_page=100" --jq '
   | "#\(.id) \(.user.login) \(.path):\(.line // .original_line)\n\(.body | gsub("<[^>]*>"; "") | .[0:800])\n"')
 if [ -n "$COMMENTS" ]; then echo "--- unanswered review comments:"; echo "$COMMENTS"; fi
 
-if [ -n "$FAILED" ]; then exit 1; fi
 # the "Release" job starts last => without it, some checks have not been created yet
 if [ -n "$RUNNING" ] || ! echo "$CHECKS" | grep -q $'\tRelease\t'; then
   echo "--- still running: $(echo "$RUNNING" | cut -f2 | paste -sd, -)"
+  # don't wait for the other checks if one has failed already, so that it can be investigated early
+  if [ -n "$FAILED" ]; then exit 1; fi
   exit 2
 fi
+if [ -n "$FAILED" ]; then exit 1; fi
 echo "--- all checks succeeded"

@@ -30,7 +30,7 @@ Guidelines for AI agents (and humans) changing Openwhyd. See also [docs/CONTRIBU
 
 ## CI
 
-- A CI run and Greptile's review take 3 to 4 minutes. Check them with `scripts/check-pr.sh <PR>`: it only prints failed checks and unanswered review comments, and exits with 2 while checks are running.
+- A CI run and Greptile's review take 3 to 4 minutes. Check them with `scripts/check-pr.sh <PR>`: it only prints failed checks and unanswered review comments, and exits with 2 while checks are running. It exits with 1 as soon as a check fails, so that you can investigate early: run it again before pushing a fix, in case other checks failed since.
 - Don't wait with a long `sleep`. If your tools can run a command in the background and notify you, run this there: `until scripts/check-pr.sh <PR> > /tmp/pr.log; [ $? -ne 2 ]; do sleep 30; done; cat /tmp/pr.log`. Otherwise, make short calls (`sleep 45` at most, then one check), so that messages from the human can be answered in between.
 - In the meantime, tell the human that the PR is open, and carry on with the rest of the task, if any.
 - Cypress jobs pin the Chrome version in `.github/workflows/ci.yml`. If they fail with `Error: * is not a valid URL` while all tests pass, a new Chrome version broke Cypress: compare the `Browser:` versions with the last green run on `main`.
