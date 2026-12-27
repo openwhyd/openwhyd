@@ -1,3 +1,10 @@
+## [1.67.1](https://github.com/openwhyd/openwhyd/compare/v1.67.0...v1.67.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **auth:** redirect invited visitors to Auth0 signup ([#1028](https://github.com/openwhyd/openwhyd/issues/1028)) ([d21d86a](https://github.com/openwhyd/openwhyd/commit/d21d86a0bed9ef1ef86a878b230c4fef6b025906)), closes [#1024](https://github.com/openwhyd/openwhyd/issues/1024)
+
 # [1.67.0](https://github.com/openwhyd/openwhyd/compare/v1.66.7...v1.67.0) (2026-12-27)
 
 
