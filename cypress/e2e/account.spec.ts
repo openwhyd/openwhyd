@@ -1,3 +1,13 @@
+// fails if another element (e.g. the text of the dialog) covers the link
+const shouldBeClickable = ($link: JQuery<HTMLElement>) => {
+  const { left, top, width, height } = $link[0].getBoundingClientRect();
+  const topElement = $link[0].ownerDocument.elementFromPoint(
+    left + width / 2,
+    top + height / 2,
+  );
+  expect(topElement).to.equal($link[0]);
+};
+
 context('Openwhyd account', () => {
   it('can be deleted', function () {
     cy.loginAsAdmin();
@@ -17,7 +27,10 @@ context('Openwhyd account', () => {
       .its('body.profile.email')
       .should('be.a', 'string');
 
+    cy.contains('Download my data').should(shouldBeClickable);
     cy.contains('Delete my account').click();
+    cy.contains('Your profile and playlists will be deleted permanently!');
+    cy.contains('Download my data').should(shouldBeClickable);
     cy.contains('Delete my data now!').click();
     cy.contains('Your Openwhyd account was deleted');
 
