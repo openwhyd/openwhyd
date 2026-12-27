@@ -73,7 +73,7 @@ async function renderItem(item) {
     info: [
       /*"Email: " +*/ snip.htmlEntities(item.email),
       //	(item.handle ? "handle: " + item.handle : null),
-      'Registered on ' + date,
+      `Registered on ${date} - <a href="/admin/users?action=export&_id=${item._id}">export (JSON)</a>`,
       (item.iBy
         ? 'invited by ' +
           snip.htmlEntities(
@@ -168,6 +168,11 @@ exports.handleRequest = async function (
   }
 
   reqParams = reqParams || {};
+
+  if (reqParams.action === 'export') {
+    await userModel.renderDataExport(response, reqParams._id);
+    return;
+  }
 
   const handler = reqParams.action && handlers[reqParams.action];
 

@@ -333,6 +333,22 @@ exports.deleteAllDocs = function (type, callback) {
     );
 };
 
+/** Deletes a user, their posts and their playlists from the search index, and waits until they can't be found anymore. */
+exports.deleteUserDocs = function (userId, playlistIds, callback) {
+  Promise.all([
+    getIndex(INDEX_NAME_BY_TYPE.user).deleteObject(userId).wait(),
+    getIndex(INDEX_NAME_BY_TYPE.post)
+      .deleteBy({ filters: `uId:${userId}` })
+      .wait(),
+    getIndex(INDEX_NAME_BY_TYPE.playlist)
+      .deleteObjects(playlistIds.map((playlistId) => `${userId}_${playlistId}`))
+      .wait(),
+  ]).then(
+    () => callback?.(),
+    (err) => callback?.(err),
+  );
+};
+
 exports.indexBulk = function (docs, callback) {
   console.log('[search] indexBulk', docs.length, '...');
   const docsPerType = {};

@@ -28,6 +28,18 @@ exports.getAuthenticatedUserId = (request) => {
     : null;
 };
 
+/**
+ * @param {import('express').Request} request
+ * @param {number} maxAgeSeconds
+ * @returns {boolean} true if the user has just logged in or signed up, i.e. if their account does exist on Auth0.
+ */
+exports.hasJustLoggedIn = (request, maxAgeSeconds = 10 * 60) => {
+  const issuedAt = request.oidc?.idTokenClaims?.iat; // in seconds
+  return (
+    typeof issuedAt === 'number' && Date.now() / 1000 - issuedAt < maxAgeSeconds
+  );
+};
+
 /** @typedef {{ sub: string, name: string, email: string, picture: string }} OidcUser */
 
 /**

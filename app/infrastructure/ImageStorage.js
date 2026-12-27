@@ -43,6 +43,29 @@ class ImageStorage {
     return fs.unlink(getPlaylistFilePath(userId, playlistId));
   }
 
+  /**
+   * Deletes all the images of a user: avatar, cover, playlists and pending uploads.
+   * @param {User["id"]} userId
+   * @param {string[]} imagePaths - paths of images that belong to the user but may not be named after them, e.g. "/uAvatarImg/abc.jpg"
+   */
+  async deleteUserImages(userId, imagePaths = []) {
+    for (const directory of DIRECTORIES) {
+      const dir = path.join(process.cwd(), directory);
+      const files = await fs.readdir(dir).catch((err) => {
+        if (err.code === 'ENOENT') return []; // nothing was uploaded yet
+        throw err;
+      });
+      const ownFiles = files.filter(
+        (file) =>
+          file === userId ||
+          file.startsWith(`${userId}_`) ||
+          imagePaths.includes(`/${directory}/${file}`),
+      );
+      for (const file of ownFiles)
+        await fs.rm(path.join(dir, file), { force: true });
+    }
+  }
+
   /** @param {ImageDirectory} directory */
   async deleteFiles(directory) {
     const appDir = process.cwd();

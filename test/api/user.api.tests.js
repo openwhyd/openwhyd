@@ -3,7 +3,7 @@ const assert = require('assert');
 const util = require('util');
 
 const { OpenwhydTestEnv } = require('../OpenwhydTestEnv.js');
-const { DUMMY_USER, FAKE_ID } = require('../fixtures.js');
+const { ADMIN_USER, DUMMY_USER, FAKE_ID } = require('../fixtures.js');
 const api = require('../api-client.js');
 
 describe('user api', function () {
@@ -150,6 +150,62 @@ describe('user api', function () {
         });
       });
     });
+  });
+
+  describe('data export', () => {
+    const exportAs = async (user, url) => {
+      const jar = user && (await util.promisify(api.loginAs)(user)).jar;
+      return util.promisify(api.getRaw)(jar, url);
+    };
+
+    it('lets users download their own data only', async () => {
+      const { response, body } = await exportAs(
+        DUMMY_USER,
+        `/api/user?action=export&_id=${ADMIN_USER.id}&id=${ADMIN_USER.id}`,
+      );
+      assert.equal(
+        response.headers['content-disposition'],
+        `attachment; filename="openwhyd-${DUMMY_USER.id}.json"`,
+      );
+      const { profile } = JSON.parse(body);
+      assert.equal(profile.email, DUMMY_USER.email);
+      assert.equal('pwd' in profile, false);
+    });
+
+    it('requires to be logged in', async () => {
+      const { body } = await exportAs(null, '/api/user?action=export');
+      assert.equal(body.includes('profile'), false);
+    });
+
+    it('lets admins download the data of any user', async () => {
+      const url = `/admin/users?action=export&_id=${DUMMY_USER.id}`;
+      const { body } = await exportAs(ADMIN_USER, url);
+      assert.equal(JSON.parse(body).profile.email, DUMMY_USER.email);
+    });
+
+    it('does not let other users download the data of any user', async () => {
+      const url = `/admin/users?action=export&_id=${ADMIN_USER.id}`;
+      const { body } = await exportAs(DUMMY_USER, url);
+      assert.equal(body, 'nice try! ;-)');
+    });
+  });
+
+  it('should delete the tracks of the user when they delete their account', async () => {
+    const { jar } = await util.promisify(api.loginAs)(DUMMY_USER);
+    await api.addPost(jar, {
+      eId: '/yt/1234',
+      name: 'a track',
+    });
+    assert.equal((await openwhyd.dumpCollection('post')).length, 1);
+
+    const { body } = await util.promisify(api.postRaw)(jar, '/api/user', {
+      action: 'delete',
+    });
+
+    assert.equal(body.ok, 1);
+    assert.deepEqual(await openwhyd.dumpCollection('post'), []);
+    const users = await openwhyd.dumpCollection('user');
+    assert(!users.some(({ _id }) => _id.toString() === DUMMY_USER.id));
   });
 
   it('should allow just one value for the `after` parameter, when fetching subscribers', async () => {
