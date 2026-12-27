@@ -20,6 +20,7 @@ const {
   makeDeleteUserAccount,
   UserNotFoundError,
 } = require('../features/deleteUserAccount.js');
+const { exportUserData } = require('../features/exportUserData.js');
 const { ImageStorage } = require('../infrastructure/ImageStorage.js');
 
 const crypto = require('crypto');
@@ -457,6 +458,29 @@ exports.delete = function (features, criteria, handler) {
 
 exports.ACCOUNT_DELETION_FAILED =
   'Your account could not be deleted. Please try again, or contact us.';
+
+/**
+ * Responds with a JSON file that contains all the data of a user.
+ * The caller is responsible for checking that the request is allowed to access it.
+ * @param {import('express').Response} response
+ * @param {unknown} userId
+ */
+exports.renderDataExport = async function (response, userId) {
+  const uId = toObjectIdOrNull(userId)?.toString();
+  try {
+    const data = uId && (await exportUserData(mongodb.collections, uId));
+    if (!data) {
+      response.status(404).send('user not found');
+      return;
+    }
+    response
+      .attachment(`openwhyd-${uId}.json`) // forces the browser to download it
+      .send(JSON.stringify(data, null, 2));
+  } catch (err) {
+    console.error(`[user.export] failed for uId ${uId}: ${err.message}`);
+    response.status(500).send('The export has failed. Please try again.');
+  }
+};
 
 // signup list (from landing)
 

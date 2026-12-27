@@ -88,6 +88,7 @@ $(function () {
         '<img src="/images/fun-y_u_no_use_whyd.jpg" style="float:left;margin:15px;">' +
         '<span style="line-height:30px;">Are you sure?</span><br>' +
         '<span style="font-weight:normal;">If you have a question or problem,<br>we\'re happy to help at contact@openwhyd.org.</span>' +
+        '<p><a href="/api/user?action=export" download>Download my data (JSON)</a></p>' +
         '</div><span class="redButton">Delete my account</span>',
     );
     $html.last().click(function () {

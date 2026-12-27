@@ -544,6 +544,11 @@ exports.controller = async function (request, reqParams, response, features) {
 
   const loggedUser = await request.checkLogin(/*response*/);
   const isPostRequest = request.method.toLowerCase() === 'post';
+  if (reqParams.action === 'export' && loggedUser) {
+    // only the data of the logged in user can be exported from here
+    await userModel.renderDataExport(response, '' + loggedUser._id);
+    return;
+  }
   handleRequest(
     loggedUser,
     isPostRequest ? request.body : reqParams,

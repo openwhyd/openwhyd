@@ -11,6 +11,7 @@ const {
   makeDeleteUserAccount,
   UserNotFoundError,
 } = require('../../app/features/deleteUserAccount.js');
+const { exportUserData } = require('../../app/features/exportUserData.js');
 const { ImageStorage } = require('../../app/infrastructure/ImageStorage.js');
 
 const LEAVER = 'aaaaaaaaaaaaaaaaaaaaaaa1';
@@ -220,45 +221,35 @@ describe('deleteUserAccount', function () {
     ]);
   });
 
-  it('keeps a backup of the data, without secrets, for 30 days', async () => {
-    await deleteUserAccount()(LEAVER);
-
-    const backup = await dump('deletedUserData');
-    const count = (col) => backup.filter((item) => item.col === col).length;
-    assert.deepEqual(
-      {
-        user: count('user'),
-        post: count('post'),
-        comment: count('comment'),
-        follow: count('follow'),
-        activity: count('activity'),
-        invite: count('invite'),
-        'post.lov': count('post.lov'),
-        'post.repost': count('post.repost'),
-      },
-      {
-        user: 1,
-        post: 2,
-        comment: 1,
-        follow: 2,
-        activity: 2,
-        invite: 1,
-        'post.lov': 1,
-        'post.repost': 1,
-      },
+  it('can export the data beforehand, without secrets', async () => {
+    const data = JSON.parse(
+      JSON.stringify(await exportUserData(collections, LEAVER)),
     );
-    assert(backup.every(({ uId }) => uId === LEAVER));
-    assert(backup.every(({ deletedAt }) => deletedAt instanceof Date));
-
-    const { doc } = backup.find(({ col }) => col === 'user');
-    assert.equal(doc.email, 'leaver@openwhyd.org');
-    assert.deepEqual(doc.pl, [{ id: 0, name: 'my playlist' }]);
-    assert.equal('pwd' in doc, false);
-
-    const indexes = await collections.deletedUserData.indexes();
-    assert.equal(
-      indexes.find(({ key }) => key.deletedAt).expireAfterSeconds,
-      30 * 24 * 60 * 60,
+    assert.equal(data.profile.email, 'leaver@openwhyd.org');
+    assert.equal('pwd' in data.profile, false);
+    assert.deepEqual(data.playlists, [{ id: 0, name: 'my playlist' }]);
+    const ids = (docs) => docs.map(({ _id }) => _id).sort();
+    assert.deepEqual(ids(data.tracks), [LEAVER_POST, LEAVER_REPOST]);
+    assert.deepEqual(ids(data.likedTracks), [OTHER_POST]);
+    assert.deepEqual(
+      data.comments.map(({ text }) => text),
+      ['nice'],
+    );
+    assert.deepEqual(
+      data.subscriptions.map(({ tId }) => tId),
+      [OTHER],
+    );
+    assert.deepEqual(
+      data.subscribers.map(({ uId }) => uId),
+      [OTHER],
+    );
+    assert.deepEqual(
+      data.likesReceived.map(({ id }) => id),
+      [OTHER],
+    );
+    assert.deepEqual(
+      data.invites.map(({ email }) => email),
+      ['friend1@openwhyd.org'],
     );
   });
 
@@ -277,19 +268,16 @@ describe('deleteUserAccount', function () {
     );
   });
 
-  it('can be retried after a failure, without losing the backup', async () => {
+  it('can be retried after a failure', async () => {
     const deleteFromSearchIndex = () => Promise.reject(new Error('timeout'));
     await assert.rejects(
       deleteUserAccount({ deleteFromSearchIndex })(LEAVER),
       /timeout/,
     );
-    const nbBackups = await collections.deletedUserData.countDocuments();
-
     await deleteUserAccount()(LEAVER);
 
     const _id = new ObjectId(LEAVER);
     assert.equal(await collections.user.findOne({ _id }), null);
-    assert.equal(await collections.deletedUserData.countDocuments(), nbBackups);
     const [post] = await dump('post');
     assert.equal(post.nbR, 1); // not decremented twice
   });
