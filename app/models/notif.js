@@ -158,6 +158,11 @@ exports.clearAllNotifs = () =>
     exports.userNotifsCache = {}; // => force fetch on next request
   });
 
+/** Force fetching the notifications of all users on their next request. */
+exports.clearNotifsCache = () => {
+  exports.userNotifsCache = {};
+};
+
 /** @param {string} uId */
 exports.clearUserNotifs = async function (uId, cb) {
   if (!uId) return cb?.({ error: 'missing uId' });

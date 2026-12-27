@@ -60,13 +60,24 @@ $(function () {
   });
 
   function onDeleteConfirm() {
+    $(this).unbind('click').text('Deleting...'); // prevent duplicate requests
     $.post('/api/user', { action: 'delete' }, function (response) {
       console.log('response', response);
       globals.avgrundClose();
+      if (response.error) {
+        globals.showMessage(response.error, true);
+        return;
+      }
       globals.showMessage(response);
       setTimeout(() => {
         window.location.href = '/logout';
       }, 2000);
+    }).fail(() => {
+      globals.avgrundClose();
+      globals.showMessage(
+        'Your account could not be deleted. Please try again.',
+        true,
+      );
     });
   }
 

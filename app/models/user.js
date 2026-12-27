@@ -16,7 +16,14 @@ const postModel = require('../models/post.js');
 const searchModel = require('../models/search.js');
 const snip = require('../snip.js');
 
+const {
+  makeDeleteUserAccount,
+  UserNotFoundError,
+} = require('../features/deleteUserAccount.js');
+const { ImageStorage } = require('../infrastructure/ImageStorage.js');
+
 const crypto = require('crypto');
+const util = require('util');
 
 const USERNAME_REGEX = /^[a-z0-9]+[a-z0-9_\-.]+[a-z0-9]+$/i;
 const USERNAME_MIN_LENGTH = 3;
@@ -406,40 +413,44 @@ exports.save = function (pUser, handler) {
   );
 };
 
-/** Delete a user account. */
-exports.delete = function (features, criteria, handler) {
-  criteria = criteria || {};
-  if (criteria._id) {
-    criteria._id = ObjectId('' + criteria._id);
-    fetch(criteria, function (err, user) {
-      if (err) console.error('user.delete error:', err);
-      if (!user) return handler && handler({ error: 'user not found' });
-      // delete playlists from index
-      if (user.pl)
-        (function next() {
-          if (!user.pl.length) console.log('done deleting user playlists');
-          else {
-            const pl = user.pl.pop() || {};
-            console.log(
-              'deleting user playlists',
-              user._id + '_' + pl.id,
-              pl.name,
-            );
-            searchModel.deletePlaylist(user._id, pl.id, next); // TODO: use new deletePlaylist use case, instead
-          }
-        })();
-      // delete user
-      mongodb.collections['user'].deleteOne(criteria, function (err, item) {
-        if (err) console.error('user.delete error:', err);
-        searchModel.deleteDoc('user', '' + criteria._id);
-        if (handler) handler(criteria, item);
-        features.auth?.deleteUser(criteria._id.toString());
-        // todo: delete user avatar file
-      });
-      // TODO: delete tracks
-    });
-  } else if (handler) handler({ error: '_id not found' });
+/**
+ * Delete a user account, and all the data attached to it.
+ * @param {{ auth?: import('../lib/my-http-wrapper/http/AuthFeatures').AuthFeatures }} features
+ * @param {{ _id: import('mongodb').ObjectId | string }} criteria
+ * @param {(result: { _id?: import('mongodb').ObjectId, error?: string }) => void} [handler] - called when the deletion is complete, or has failed
+ */
+exports.delete = async function (features, criteria, handler) {
+  const _id = toObjectIdOrNull(criteria?._id);
+  if (!_id) {
+    handler?.({ error: '_id not found' });
+    return;
+  }
+  const uId = _id.toString();
+  const deleteUserAccount = makeDeleteUserAccount({
+    collections: mongodb.collections,
+    deleteFromSearchIndex: util.promisify(searchModel.deleteUserDocs),
+    deleteImages: (uId, imagePaths) =>
+      new ImageStorage().deleteUserImages(uId, imagePaths),
+    // lazy-loaded, because of the circular dependency between these models
+    clearNotifsCache: () => require('./notif.js').clearNotifsCache(),
+    deleteAuthUser: features.auth && ((uId) => features.auth.deleteUser(uId)),
+  });
+  try {
+    await deleteUserAccount(uId);
+  } catch (err) {
+    if (err instanceof UserNotFoundError) {
+      handler?.({ error: err.message });
+      return;
+    }
+    console.error(`[user.delete] failed for uId ${uId}: ${err.message}`);
+    handler?.({ error: exports.ACCOUNT_DELETION_FAILED });
+    return;
+  }
+  handler?.({ _id });
 };
+
+exports.ACCOUNT_DELETION_FAILED =
+  'Your account could not be deleted. Please try again, or contact us.';
 
 // signup list (from landing)
 

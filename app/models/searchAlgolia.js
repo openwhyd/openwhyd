@@ -333,6 +333,20 @@ exports.deleteAllDocs = function (type, callback) {
     );
 };
 
+/** Deletes a user, their posts and their playlists from the search index. */
+exports.deleteUserDocs = function (userId, playlistIds, callback) {
+  Promise.all([
+    getIndex(INDEX_NAME_BY_TYPE.user).deleteObject(userId),
+    getIndex(INDEX_NAME_BY_TYPE.post).deleteBy({ filters: `uId:${userId}` }),
+    getIndex(INDEX_NAME_BY_TYPE.playlist).deleteObjects(
+      playlistIds.map((playlistId) => `${userId}_${playlistId}`),
+    ),
+  ]).then(
+    () => callback?.(),
+    (err) => callback?.(err),
+  );
+};
+
 exports.indexBulk = function (docs, callback) {
   console.log('[search] indexBulk', docs.length, '...');
   const docsPerType = {};

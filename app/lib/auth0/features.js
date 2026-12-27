@@ -83,12 +83,12 @@ exports.makeAuthFeatures = (env) => {
       await auth0.patchUser(userId, { name });
     },
 
+    /**
+     * @param {string} userId
+     * @throws {ManagementApiError} if the user could not be deleted from Auth0
+     */
     async deleteUser(userId) {
-      await auth0
-        .deleteUser(userId)
-        .catch((err) =>
-          console.trace('failed to delete user from Auth0:', err),
-        );
+      await auth0.deleteUser(userId);
     },
   };
 };

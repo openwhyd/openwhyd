@@ -115,13 +115,17 @@ const publicActions = {
         `deleting user id: ${p.loggedUser.id}, handle: ${p.loggedUser.handle}`,
       );
       userModel.delete(features, { _id: p.loggedUser.id }, function (r) {
-        console.log('deleted user', p.loggedUser.id, r);
-      });
-      notifEmails.sendUserDeleted(p.loggedUser.id, p.loggedUser.name);
-      cb({
-        ok: 1,
-        message:
-          'We are deleting your Openwhyd account. Sorry to see you leave...',
+        if (r.error) {
+          cb({ error: r.error });
+          return;
+        }
+        console.log('deleted user', p.loggedUser.id);
+        notifEmails.sendUserDeleted(p.loggedUser.id, p.loggedUser.name);
+        cb({
+          ok: 1,
+          message:
+            'Your Openwhyd account was deleted. Sorry to see you leave...',
+        });
       });
     }
   },
@@ -489,6 +493,7 @@ const USER_FACING_ERRORS = [
   'This email already belongs to another user',
   PROFILE_IMAGE_UPDATE_FAILED, // cause already logged by uploadCtr.renameTo()
   COVER_IMAGE_UPDATE_FAILED, // cause already logged by uploadCtr.renameTo()
+  userModel.ACCOUNT_DELETION_FAILED, // cause already logged by userModel.delete()
 ];
 
 function localRendering(reqParams, result) {

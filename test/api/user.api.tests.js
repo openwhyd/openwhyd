@@ -152,6 +152,24 @@ describe('user api', function () {
     });
   });
 
+  it('should delete the tracks of the user when they delete their account', async () => {
+    const { jar } = await util.promisify(api.loginAs)(DUMMY_USER);
+    await api.addPost(jar, {
+      eId: '/yt/1234',
+      name: 'a track',
+    });
+    assert.equal((await openwhyd.dumpCollection('post')).length, 1);
+
+    const { body } = await util.promisify(api.postRaw)(jar, '/api/user', {
+      action: 'delete',
+    });
+
+    assert.equal(body.ok, 1);
+    assert.deepEqual(await openwhyd.dumpCollection('post'), []);
+    const users = await openwhyd.dumpCollection('user');
+    assert(!users.some(({ _id }) => _id.toString() === DUMMY_USER.id));
+  });
+
   it('should allow just one value for the `after` parameter, when fetching subscribers', async () => {
     const url = '/dummy/subscribers?after=50&after=100';
     const { body, ...res } = await util.promisify(api.get)({}, url);

@@ -21,6 +21,7 @@ await Promise.all([
   db.createCollection('activity').catch(tolerateError('already exists')),
   db.dropCollection('track').catch(tolerateError('ns not found')),
   db.createCollection('comment').catch(tolerateError('already exists')),
+  db.createCollection('deletedUserData').catch(tolerateError('already exists')),
 ]);
 
 print('indexing post collection...');
@@ -66,5 +67,12 @@ await db.collection('comment').createIndex({ pId: 1 });
 
 print('indexing notif collection...');
 await db.collection('notif').createIndex({ uId: 1 });
+
+print('indexing deletedUserData collection...');
+await db
+  .collection('deletedUserData')
+  // backup of deleted accounts, automatically erased after 30 days
+  .createIndex({ deletedAt: 1 }, { expireAfterSeconds: 30 * 24 * 60 * 60 });
+await db.collection('deletedUserData').createIndex({ uId: 1 });
 
 print('done! :-)');

@@ -22,6 +22,14 @@ exports.deleteDoc = (docType, playlistId) => {
   throw new Error('not implemented');
 };
 
+/**
+ * Deletes a user, their posts and their playlists from the search index.
+ * @returns {void}
+ */
+exports.deleteUserDocs = (userId, playlistIds, callback) => {
+  throw new Error('not implemented');
+};
+
 /** @returns {void} */
 exports.indexPlaylist = (userId, playlistId, playlistName) => {
   throw new Error('not implemented');
@@ -49,6 +57,7 @@ const FCTS_OPTIONAL = {
   deleteDoc: 2,
   deleteAllDocs: 1,
   deletePlaylist: 2,
+  deleteUserDocs: 2,
 };
 
 function makeNoImplHandler(methodName, cbPos) {

@@ -13,6 +13,7 @@ context('Openwhyd account', () => {
 
     cy.contains('Delete my account').click();
     cy.contains('Delete my data now!').click();
+    cy.contains('Your Openwhyd account was deleted');
 
     // user is NOT logged in
     cy.visit('/');
