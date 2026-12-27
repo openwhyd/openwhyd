@@ -13,7 +13,9 @@ context('reduce frequency of email notifications', () => {
     cy.visit('/settings');
     cy.get('a').contains('Notifications').click();
     cy.get('label').contains('Daily').click();
+    cy.intercept('POST', '/api/user').as('savePreferences');
     cy.get('#tabNotif input[type="submit"]').click();
+    cy.wait('@savePreferences'); // otherwise, the next request may be processed first
     cy.request('api/user').should((response) => {
       expect(response.body)
         .to.have.property('pref')

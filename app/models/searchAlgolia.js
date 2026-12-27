@@ -16,6 +16,10 @@ const client = algoliasearch(
   process.env.ALGOLIA_API_KEY, // required ACLs: search, browse, addObject, deleteObject, listIndexes, editSettings, deleteIndex
 );
 
+// Prefix added to the names of indexes, so automated tests can use their own indexes.
+// To be left empty in production.
+const INDEX_PREFIX = process.env.ALGOLIA_INDEX_PREFIX ?? '';
+
 const INDEX_NAME_BY_TYPE = {
   user: 'users',
   post: 'posts',
@@ -54,7 +58,7 @@ const getIndex = (function () {
   return function (indexName) {
     let index = INDEX[indexName];
     if (!index) {
-      index = INDEX[indexName] = client.initIndex(indexName);
+      index = INDEX[indexName] = client.initIndex(INDEX_PREFIX + indexName);
       // init field indexing settings
       const fields = INDEX_FIELDS_BY_TYPE[INDEX_TYPE_BY_NAME[indexName]] || [];
       index.setSettings({
@@ -304,10 +308,10 @@ exports.countDocs = function (type, callback) {
   client
     .listIndices()
     .then(function (content) {
-      const count = content.items.find(function (index) {
-        return index.name === INDEX_NAME_BY_TYPE[type];
-      }).entries;
-      callback(count);
+      const index = content.items.find(function (index) {
+        return index.name === INDEX_PREFIX + INDEX_NAME_BY_TYPE[type];
+      });
+      callback(index?.entries ?? 0); // Algolia creates indexes when they are first written to
     })
     .catch((err) => {
       console.error('[search]', err);
