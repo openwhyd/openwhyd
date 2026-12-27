@@ -1,5 +1,6 @@
 const { promisify } = require('node:util');
 const assert = require('node:assert');
+const { ObjectId } = require('mongodb');
 
 const { OpenwhydTestEnv } = require('../OpenwhydTestEnv.js');
 const { ADMIN_USER, DUMMY_USER } = require('../fixtures.js');
@@ -50,6 +51,23 @@ describe('admin users console', function () {
       assert.deepEqual(listUserIds(body), [DUMMY_USER.id]);
     });
   }
+
+  it('finds a user whose email is stored with uppercase characters', async () => {
+    const _id = new ObjectId('aaaaaaaaaaaaaaaaaaaaaaaa');
+    const { jar } = await loginAs(ADMIN_USER);
+    const mongoClient = await openwhyd.getMongoClient().connect();
+    await mongoClient
+      .db()
+      .collection('user')
+      .insertOne({ _id, name: 'Jane', email: 'Jane.Doe@example.com' });
+    const { body } = await getRaw(jar, '/admin/users?q=jane.doe@example.com');
+    assert.deepEqual(listUserIds(body), [_id.toString()]);
+  });
+
+  it('keeps the search query when refreshing the page', async () => {
+    const body = await fetchPageAs(ADMIN_USER, '?q=a%26b');
+    assert.match(body, /<a href="\?q=a%26b&amp;\d+">REFRESH/);
+  });
 
   it('does not list any user, nor action, if none was found', async () => {
     const body = await fetchPageAs(ADMIN_USER, '?q=nobody');

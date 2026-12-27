@@ -177,7 +177,10 @@ exports.AdminLists = function () {
       const out = [
         '<h1>' + params.title + '</h1>',
         '► <a href="/">home</a>',
-        '► <a href="?' + new Date().getTime() + '">REFRESH</a>',
+        '► <a href="?' +
+          uiSnippets.htmlEntities(params.refreshQuery || '') +
+          new Date().getTime() +
+          '">REFRESH</a>',
         lists.join('\n'),
         '<script>',
         '/*<![CDATA[*/',

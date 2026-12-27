@@ -47,11 +47,13 @@ const MAX_USERS = 600;
  */
 const cleanSearchQuery = (q) => (typeof q === 'string' ? q.trim() : '');
 
+// some emails are stored with uppercase characters
+const CASE_INSENSITIVE = { locale: 'en', strength: 2 };
+
 /** @param {string} q */
 function makeUserCriteria(q) {
   if (!q) return {};
-  const values = { $in: [q, q.toLowerCase()] };
-  const criteria = [{ email: values }, { handle: values }];
+  const criteria = [{ email: q }, { handle: q }];
   // 24 characters => 12-character strings are valid ObjectIds too, but can be handles
   const _id = q.length === 24 ? toObjectIdOrNull(q) : null;
   return { $or: _id ? [{ _id }, ...criteria] : criteria };
@@ -130,7 +132,10 @@ async function renderTemplate(items, q) {
     ].join('\n'),
   );
 
-  return console.renderPage({ title: 'whyd user management console' });
+  return console.renderPage({
+    title: 'whyd user management console',
+    refreshQuery: q && `q=${encodeURIComponent(q)}&`, // keep the search results when refreshing
+  });
 }
 
 // MAIN CONTROLLER / REQUEST HANDLING CODE
@@ -177,6 +182,7 @@ exports.handleRequest = async function (
     const users = await userModel.fetchMulti(makeUserCriteria(q), {
       sort: [['_id', 'desc']],
       limit: MAX_USERS,
+      ...(q && { collation: CASE_INSENSITIVE }),
     });
     renderResult({ html: await renderTemplate(users, q) });
   }
