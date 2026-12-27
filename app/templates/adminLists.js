@@ -160,6 +160,11 @@ exports.AdminLists = function () {
       lists.push(renderWideList(items, title, actionNames, formParams));
     },
 
+    /** @param {string} html - must be escaped by the caller */
+    addHtml: function (html) {
+      lists.push(html);
+    },
+
     addScript: function (html) {
       lists.push(
         ['<script>', '/*<![CDATA[*/', html, '/*]]>*/', '</script>'].join('\n'),
