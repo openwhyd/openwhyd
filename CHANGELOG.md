@@ -1,3 +1,10 @@
+## [1.68.3](https://github.com/openwhyd/openwhyd/compare/v1.68.2...v1.68.3) (2026-12-27)
+
+
+### Performance Improvements
+
+* **notif:** fetch the authors of notifications with a single query ([#1035](https://github.com/openwhyd/openwhyd/issues/1035)) ([36eb8f3](https://github.com/openwhyd/openwhyd/commit/36eb8f3a07ca4a987e60c7f1836497515e32d393))
+
 ## [1.68.2](https://github.com/openwhyd/openwhyd/compare/v1.68.1...v1.68.2) (2026-12-27)
 
 
