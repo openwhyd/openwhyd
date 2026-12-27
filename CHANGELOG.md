@@ -1,3 +1,10 @@
+## [1.66.7](https://github.com/openwhyd/openwhyd/compare/v1.66.6...v1.66.7) (2026-12-27)
+
+
+### Bug Fixes
+
+* **email:** handle non-JSON MailerSend error responses ([#1029](https://github.com/openwhyd/openwhyd/issues/1029)) ([93d2b6a](https://github.com/openwhyd/openwhyd/commit/93d2b6a11dfba1fbd08ec66a6b83eb4cb4eeb4e5)), closes [openwhyd/openwhyd#842](https://github.com/openwhyd/openwhyd/issues/842)
+
 ## [1.66.6](https://github.com/openwhyd/openwhyd/compare/v1.66.5...v1.66.6) (2026-12-27)
 
 
