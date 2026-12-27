@@ -1,3 +1,10 @@
+## [1.67.2](https://github.com/openwhyd/openwhyd/compare/v1.67.1...v1.67.2) (2026-12-27)
+
+
+### Bug Fixes
+
+* **user:** delete all the user's data when deleting their account ([#1031](https://github.com/openwhyd/openwhyd/issues/1031)) ([509dc2c](https://github.com/openwhyd/openwhyd/commit/509dc2c611ee008ce97a1d125f8d0b8df4d3310a))
+
 ## [1.67.1](https://github.com/openwhyd/openwhyd/compare/v1.67.0...v1.67.1) (2026-12-27)
 
 
