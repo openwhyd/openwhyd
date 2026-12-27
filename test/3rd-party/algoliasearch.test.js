@@ -1,7 +1,9 @@
 // Usage:
 // $ ALGOLIA_APP_ID="XXXXX" ALGOLIA_API_KEY="YYYYY" npx jest test/3rd-party/algoliasearch.test.js
 
+const { randomUUID } = require('crypto');
 const util = require('util');
+const algoliasearch = require('algoliasearch');
 
 const CLEANUP_TIMEOUT = 45 * 1000; // override jest timeout, to leave algolia enough time to apply requested changes
 
@@ -9,6 +11,30 @@ const DUMMY_POST = {
   _id: 'xyz',
   name: 'a post',
 };
+
+// CI runs share the same Algolia application => each run uses its own indexes,
+// so they don't read nor delete each other's documents.
+const TEST_PREFIX = 'openwhyd-test-';
+const INDEX_PREFIX = `${TEST_PREFIX}${randomUUID()}-`;
+const ONE_DAY = 24 * 60 * 60 * 1000;
+
+/** Delete the indexes of this run, and the ones left by runs that were interrupted. */
+async function deleteTestIndexes() {
+  const client = algoliasearch(
+    process.env.ALGOLIA_APP_ID,
+    process.env.ALGOLIA_API_KEY,
+  );
+  const { items } = await client.listIndices();
+  const toDelete = items.filter(
+    ({ name, updatedAt }) =>
+      name.startsWith(INDEX_PREFIX) ||
+      (name.startsWith(TEST_PREFIX) &&
+        Date.now() - new Date(updatedAt).getTime() > ONE_DAY),
+  );
+  await Promise.all(
+    toDelete.map(({ name }) => client.initIndex(name).delete().wait()),
+  );
+}
 
 describe('Algolia search wrapper', () => {
   let searchModel;
@@ -23,13 +49,12 @@ describe('Algolia search wrapper', () => {
   beforeAll(async function () {
     expect(process.env).toHaveProperty('ALGOLIA_APP_ID');
     expect(process.env).toHaveProperty('ALGOLIA_API_KEY');
+    process.env.ALGOLIA_INDEX_PREFIX = INDEX_PREFIX;
     searchModel = require('../../app/models/searchAlgolia.js');
     await cleanUp();
   }, CLEANUP_TIMEOUT);
 
-  afterAll(async function () {
-    await cleanUp();
-  }, CLEANUP_TIMEOUT);
+  afterAll(deleteTestIndexes, CLEANUP_TIMEOUT);
 
   it('should fail to delete unknown type of documents', async () => {
     const promise = util.promisify(searchModel.deleteAllDocs)('whatever');
