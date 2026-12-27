@@ -44,7 +44,11 @@ exports.hasJustLoggedIn = (request, maxAgeSeconds = 10 * 60) => {
   );
 };
 
-/** @typedef {{ sub: string, name: string, email: string, picture: string, username?: string }} OidcUser */
+/**
+ * User, as described by Auth0. It keeps the names used by Auth0 (e.g. username, picture),
+ * mapToOpenwhydUser() converts them to the ones used in our database (e.g. handle, img).
+ * @typedef {{ sub: string, name: string, email: string, picture: string, username?: string }} OidcUser
+ */
 
 /**
  * @param {import('express').Request} request
@@ -79,7 +83,7 @@ exports.mapToOpenwhydUser = (oidcUser) => {
     name: oidcUser.name.split('@')[0], // while we tested signups, name===email. => extract the user name from email address
     email: oidcUser.email,
     img: oidcUser.picture,
-    username: oidcUser.username, // must be validated before being stored as handle
+    handle: oidcUser.username, // not validated yet, cf getHandleForNewUser()
   };
 };
 

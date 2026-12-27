@@ -207,7 +207,7 @@ exports.registerInvitedUser = async function (request, user, response) {
  * @param {import('../../lib/my-http-wrapper/http/AuthFeatures.js').OpenwhydUser} newUser
  * @returns {Promise<string | undefined>}
  */
-async function getHandleForNewUser({ id, username }) {
+async function getHandleForNewUser({ id, handle: username }) {
   if (!username) return undefined;
   const { handle, error } = userModel.validateHandle(username);
   if (!handle) {
@@ -252,7 +252,7 @@ exports.controller = async function (request, getParams, response, features) {
       response.renderHTML(htmlRedirect('/login'));
       return;
     }
-    const { username, ...newUser } = newUserFromAuth0;
+    const { handle: username, ...newUser } = newUserFromAuth0; // username is not validated yet
     console.log(
       `New user from Auth0, id: ${newUser.id}, username: ${username}`,
     );
