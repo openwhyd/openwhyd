@@ -22,13 +22,14 @@ const LEAVER_POST = 'bbbbbbbbbbbbbbbbbbbbbbb1';
 const LEAVER_REPOST = 'bbbbbbbbbbbbbbbbbbbbbbb2';
 const OTHER_POST = 'ccccccccccccccccccccccc1';
 const OTHER_REPOST = 'ccccccccccccccccccccccc2';
+const THIRD_REPOST = 'ddddddddddddddddddddddd1';
 
 const TEST_DATA = {
   user: [
     {
       _id: new ObjectId(LEAVER),
       name: 'leaver',
-      email: 'leaver@openwhyd.org',
+      email: 'Leaver@openwhyd.org',
       pwd: 'hash',
       img: '/uAvatarImg/legacy_name.jpg',
       cvrImg: '/uCoverImg/shared.jpg',
@@ -58,6 +59,12 @@ const TEST_DATA = {
       nbR: 2,
     },
     {
+      _id: new ObjectId(THIRD_REPOST),
+      uId: THIRD,
+      name: 'b',
+      repost: { pId: OTHER_POST, uId: OTHER, uNm: 'other' },
+    },
+    {
       _id: new ObjectId(OTHER_REPOST),
       uId: OTHER,
       name: 'a',
@@ -81,6 +88,7 @@ const TEST_DATA = {
   invite: [
     { email: 'friend1@openwhyd.org', iBy: LEAVER },
     { email: 'friend2@openwhyd.org', iBy: OTHER },
+    { email: 'leaver@openwhyd.org', iBy: THIRD },
   ],
   notif: [
     { _id: `/u/${LEAVER}`, name: 'leaver', uId: [OTHER] },
@@ -107,6 +115,9 @@ const TEST_DATA = {
     },
     { _id: `${OTHER_POST}/comments`, img: `/img/u/${LEAVER}`, uId: [OTHER] },
     { _id: `${LEAVER_POST}/loves`, uIdLast: OTHER, uId: [LEAVER] },
+    { _id: `${LEAVER_POST}/replies`, img: `/img/u/${OTHER}`, uId: [THIRD] },
+    { _id: 'sent-track', href: `/c/${LEAVER_POST}`, uId: [THIRD] },
+    { _id: 'sent-playlist', href: `/u/${LEAVER}/playlist/0`, uId: [THIRD] },
     { _id: `/u/${OTHER}`, name: 'other', uId: [LEAVER, THIRD] },
   ],
 };
@@ -163,7 +174,7 @@ describe('deleteUserAccount', function () {
     assert.deepEqual(await dump('email'), [{ _id: 'other@openwhyd.org' }]);
     assert.deepEqual(
       (await dump('post')).map(({ _id }) => _id.toString()),
-      [OTHER_POST, OTHER_REPOST],
+      [OTHER_POST, OTHER_REPOST, THIRD_REPOST],
     );
     assert.deepEqual(
       (await dump('comment')).map(({ uId }) => uId),
@@ -225,7 +236,7 @@ describe('deleteUserAccount', function () {
     const data = JSON.parse(
       JSON.stringify(await exportUserData(collections, LEAVER)),
     );
-    assert.equal(data.profile.email, 'leaver@openwhyd.org');
+    assert.equal(data.profile.email, 'Leaver@openwhyd.org');
     assert.equal('pwd' in data.profile, false);
     assert.deepEqual(data.playlists, [{ id: 0, name: 'my playlist' }]);
     const ids = (docs) => docs.map(({ _id }) => _id).sort();
@@ -244,13 +255,17 @@ describe('deleteUserAccount', function () {
       [OTHER],
     );
     assert.deepEqual(
+      data.likesGiven.map(({ like }) => like.pId),
+      [OTHER_POST],
+    );
+    assert.deepEqual(
       data.likesReceived.map(({ id }) => id),
       [OTHER],
     );
-    assert.deepEqual(
-      data.invites.map(({ email }) => email),
-      ['friend1@openwhyd.org'],
-    );
+    // without _id, because it's a code that allows to sign up
+    assert.deepEqual(data.invites, [
+      { email: 'friend1@openwhyd.org', iBy: LEAVER },
+    ]);
   });
 
   it('does not delete any data if the identity provider fails', async () => {
@@ -280,6 +295,42 @@ describe('deleteUserAccount', function () {
     assert.equal(await collections.user.findOne({ _id }), null);
     const [post] = await dump('post');
     assert.equal(post.nbR, 1); // not decremented twice
+  });
+
+  it('keeps likes that other users add while deleting', async () => {
+    const _id = `${OTHER_POST}/loves`;
+    // simulates a like that happens between the read and the write of the notification
+    const notif = Object.create(collections.notif, {
+      findOne: {
+        value: async (query) => {
+          const doc = await collections.notif.findOne(query);
+          if (doc?._id === _id && doc.lov.length === 2)
+            await collections.notif.updateOne(
+              { _id },
+              {
+                $push: { lov: OTHER },
+                $inc: { n: 1 },
+                $set: { uIdLast: OTHER },
+              },
+            );
+          return doc;
+        },
+      },
+    });
+    await deleteUserAccount({ collections: { ...collections, notif } })(LEAVER);
+    const { lov, n, uIdLast } = await collections.notif.findOne({ _id });
+    assert.deepEqual(
+      { lov, n, uIdLast },
+      { lov: [THIRD, OTHER], n: 2, uIdLast: OTHER },
+    );
+  });
+
+  it('deletes what the user has added while their data was being deleted', async () => {
+    const deleteImages = async () => {
+      await collections.post.insertOne({ uId: LEAVER, name: 'late track' });
+    };
+    await deleteUserAccount({ deleteImages })(LEAVER);
+    assert.equal(await collections.post.countDocuments({ uId: LEAVER }), 0);
   });
 
   it('rejects if the user does not exist', async () => {

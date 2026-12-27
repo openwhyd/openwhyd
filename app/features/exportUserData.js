@@ -50,7 +50,12 @@ exports.exportUserData = async (collections, uId) => {
     comments: await find('comment'),
     subscriptions: follows.filter((follow) => follow.uId === uId),
     subscribers: follows.filter((follow) => follow.tId === uId),
+    likesGiven: likes.filter(({ id }) => id === uId), // includes likes of deleted tracks
     likesReceived: likes.filter(({ like }) => like?.id === uId),
-    invites: await find('invite'),
+    // the _id of an invite is a secret code that allows to sign up => not exported
+    invites: await collections.invite
+      .find(queries.invite)
+      .project({ _id: 0 })
+      .toArray(),
   };
 };

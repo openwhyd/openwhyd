@@ -8,6 +8,7 @@ exports.makeAuthFeatures = (env) => {
   const {
     Auth0Wrapper,
     getAuthenticatedUser,
+    hasJustLoggedIn,
     mapToOpenwhydUser,
   } = require('.');
 
@@ -39,6 +40,10 @@ exports.makeAuthFeatures = (env) => {
         delete request.session;
       }
       return oidcUser ? mapToOpenwhydUser(oidcUser) : null;
+    },
+
+    hasJustLoggedIn(request) {
+      return hasJustLoggedIn(request);
     },
 
     async sendPasswordChangeRequest(email) {

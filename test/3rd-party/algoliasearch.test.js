@@ -71,4 +71,35 @@ describe('Algolia search wrapper', () => {
     );
     expect(posts).toMatchObject({ hits: [post] });
   });
+
+  it(
+    'should delete all the documents of a user, and only these',
+    async () => {
+      const [leaver, other] = [
+        'aaaaaaaaaaaaaaaaaaaaaaa1',
+        'aaaaaaaaaaaaaaaaaaaaaaa2',
+      ];
+      const index = util.promisify(searchModel.indexTyped);
+      for (const uId of [leaver, other]) {
+        await index('user', { _id: uId, name: uId });
+        await index('post', { _id: `post-${uId}`, name: 'a track', uId });
+        await index('playlist', { _id: `${uId}_0`, name: 'a playlist' });
+      }
+
+      await util.promisify(searchModel.deleteUserDocs)(leaver, [0]);
+
+      const listIds = async (_type) => {
+        const { hits } = await new Promise((resolve) =>
+          searchModel.query({ _type, q: '' }, resolve),
+        );
+        return hits.map(({ _id }) => _id);
+      };
+      expect(await listIds('user')).toEqual([other]);
+      expect(await listIds('playlist')).toEqual([`${other}_0`]);
+      const posts = await listIds('post');
+      expect(posts).toContain(`post-${other}`);
+      expect(posts).not.toContain(`post-${leaver}`);
+    },
+    CLEANUP_TIMEOUT,
+  );
 });

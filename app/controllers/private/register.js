@@ -223,6 +223,12 @@ exports.controller = async function (request, getParams, response, features) {
       response.renderHTML(htmlRedirect('/'));
       return;
     }
+    if (!features.auth.hasJustLoggedIn(request)) {
+      // e.g. session opened on another device before the account was deleted
+      // => let Auth0 check that the user still exists, instead of re-creating their profile
+      response.renderHTML(htmlRedirect('/login'));
+      return;
+    }
     console.log(
       `New user from Auth0, id: ${newUserFromAuth0.id}, handle: ${newUserFromAuth0.name}`,
     );
