@@ -1,3 +1,10 @@
+# [1.68.0](https://github.com/openwhyd/openwhyd/compare/v1.67.2...v1.68.0) (2026-12-27)
+
+
+### Features
+
+* **auth:** save the username chosen on Auth0 as handle ([#1027](https://github.com/openwhyd/openwhyd/issues/1027)) ([0b263df](https://github.com/openwhyd/openwhyd/commit/0b263df197004b26fd344ee1b36fedfe50bde8a7))
+
 ## [1.67.2](https://github.com/openwhyd/openwhyd/compare/v1.67.1...v1.67.2) (2026-12-27)
 
 
