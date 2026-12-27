@@ -1,3 +1,10 @@
+## [1.68.1](https://github.com/openwhyd/openwhyd/compare/v1.68.0...v1.68.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **upload:** run image commands from their absolute path ([#1034](https://github.com/openwhyd/openwhyd/issues/1034)) ([ed2411b](https://github.com/openwhyd/openwhyd/commit/ed2411b8994f84cee45e4aa38c321607e1d7885b)), closes [#1025](https://github.com/openwhyd/openwhyd/issues/1025)
+
 # [1.68.0](https://github.com/openwhyd/openwhyd/compare/v1.67.2...v1.68.0) (2026-12-27)
 
 
