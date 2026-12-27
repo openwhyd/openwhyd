@@ -160,6 +160,11 @@ exports.AdminLists = function () {
       lists.push(renderWideList(items, title, actionNames, formParams));
     },
 
+    /** @param {string} html - must be escaped by the caller */
+    addHtml: function (html) {
+      lists.push(html);
+    },
+
     addScript: function (html) {
       lists.push(
         ['<script>', '/*<![CDATA[*/', html, '/*]]>*/', '</script>'].join('\n'),
@@ -172,7 +177,10 @@ exports.AdminLists = function () {
       const out = [
         '<h1>' + params.title + '</h1>',
         '► <a href="/">home</a>',
-        '► <a href="?' + new Date().getTime() + '">REFRESH</a>',
+        '► <a href="?' +
+          uiSnippets.htmlEntities(params.refreshQuery || '') +
+          new Date().getTime() +
+          '">REFRESH</a>',
         lists.join('\n'),
         '<script>',
         '/*<![CDATA[*/',
