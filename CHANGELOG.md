@@ -1,3 +1,10 @@
+## [1.68.2](https://github.com/openwhyd/openwhyd/compare/v1.68.1...v1.68.2) (2026-12-27)
+
+
+### Bug Fixes
+
+* **settings:** make data download link clickable in account deletion dialog ([#1036](https://github.com/openwhyd/openwhyd/issues/1036)) ([2d9a2fa](https://github.com/openwhyd/openwhyd/commit/2d9a2fad68f288556bf79ded3b97d8ac2baf1c2f))
+
 ## [1.68.1](https://github.com/openwhyd/openwhyd/compare/v1.68.0...v1.68.1) (2026-12-27)
 
 
