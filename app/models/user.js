@@ -16,7 +16,15 @@ const postModel = require('../models/post.js');
 const searchModel = require('../models/search.js');
 const snip = require('../snip.js');
 
+const {
+  makeDeleteUserAccount,
+  UserNotFoundError,
+} = require('../features/deleteUserAccount.js');
+const { exportUserData } = require('../features/exportUserData.js');
+const { ImageStorage } = require('../infrastructure/ImageStorage.js');
+
 const crypto = require('crypto');
+const util = require('node:util');
 
 const USERNAME_REGEX = /^[a-z0-9]+[a-z0-9_\-.]+[a-z0-9]+$/i;
 const USERNAME_MIN_LENGTH = 3;
@@ -406,39 +414,72 @@ exports.save = function (pUser, handler) {
   );
 };
 
-/** Delete a user account. */
+/**
+ * @param {{ auth?: import('../lib/my-http-wrapper/http/AuthFeatures').AuthFeatures }} features
+ * @param {string} uId
+ * @returns {Promise<{ error?: string }>} never rejects
+ */
+async function deleteAccount(features, uId) {
+  const deleteUserAccount = makeDeleteUserAccount({
+    collections: mongodb.collections,
+    deleteFromSearchIndex: util.promisify(searchModel.deleteUserDocs),
+    deleteImages: (uId, imagePaths) =>
+      new ImageStorage().deleteUserImages(uId, imagePaths),
+    // lazy-loaded, because of the circular dependency between these models
+    clearNotifsCache: () => require('./notif.js').clearNotifsCache(),
+    deleteAuthUser: features.auth && ((uId) => features.auth.deleteUser(uId)),
+  });
+  try {
+    await deleteUserAccount(uId);
+    return {};
+  } catch (err) {
+    if (err instanceof UserNotFoundError) return { error: err.message };
+    console.error(`[user.delete] failed for uId ${uId}: ${err.message}`);
+    return { error: exports.ACCOUNT_DELETION_FAILED };
+  }
+}
+
+/**
+ * Delete a user account, and all the data attached to it.
+ * @param {Parameters<typeof deleteAccount>[0]} features
+ * @param {{ _id: import('mongodb').ObjectId | string }} criteria
+ * @param {(result: { _id?: import('mongodb').ObjectId, error?: string }) => void} handler - called when the deletion is complete, or has failed
+ */
 exports.delete = function (features, criteria, handler) {
-  criteria = criteria || {};
-  if (criteria._id) {
-    criteria._id = ObjectId('' + criteria._id);
-    fetch(criteria, function (err, user) {
-      if (err) console.error('user.delete error:', err);
-      if (!user) return handler && handler({ error: 'user not found' });
-      // delete playlists from index
-      if (user.pl)
-        (function next() {
-          if (!user.pl.length) console.log('done deleting user playlists');
-          else {
-            const pl = user.pl.pop() || {};
-            console.log(
-              'deleting user playlists',
-              user._id + '_' + pl.id,
-              pl.name,
-            );
-            searchModel.deletePlaylist(user._id, pl.id, next); // TODO: use new deletePlaylist use case, instead
-          }
-        })();
-      // delete user
-      mongodb.collections['user'].deleteOne(criteria, function (err, item) {
-        if (err) console.error('user.delete error:', err);
-        searchModel.deleteDoc('user', '' + criteria._id);
-        if (handler) handler(criteria, item);
-        features.auth?.deleteUser(criteria._id.toString());
-        // todo: delete user avatar file
-      });
-      // TODO: delete tracks
-    });
-  } else if (handler) handler({ error: '_id not found' });
+  const _id = toObjectIdOrNull(criteria?._id);
+  if (!_id) {
+    handler({ error: '_id not found' });
+    return;
+  }
+  deleteAccount(features, _id.toString())
+    .then((result) => handler(result.error ? result : { _id }))
+    .catch((err) => console.error(`[user.delete] handler: ${err.message}`));
+};
+
+exports.ACCOUNT_DELETION_FAILED =
+  'Your account could not be deleted. Please try again, or contact us.';
+
+/**
+ * Responds with a JSON file that contains all the data of a user.
+ * The caller is responsible for checking that the request is allowed to access it.
+ * @param {import('express').Response} response
+ * @param {unknown} userId
+ */
+exports.renderDataExport = async function (response, userId) {
+  const uId = toObjectIdOrNull(userId)?.toString();
+  try {
+    const data = uId && (await exportUserData(mongodb.collections, uId));
+    if (!data) {
+      response.status(404).send('user not found');
+      return;
+    }
+    response
+      .attachment(`openwhyd-${uId}.json`) // forces the browser to download it
+      .send(JSON.stringify(data, null, 2));
+  } catch (err) {
+    console.error(`[user.export] failed for uId ${uId}: ${err.message}`);
+    response.status(500).send('The export has failed. Please try again.');
+  }
 };
 
 // signup list (from landing)

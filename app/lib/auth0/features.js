@@ -8,6 +8,7 @@ exports.makeAuthFeatures = (env) => {
   const {
     Auth0Wrapper,
     getAuthenticatedUser,
+    hasJustLoggedIn,
     mapToOpenwhydUser,
   } = require('.');
 
@@ -39,6 +40,10 @@ exports.makeAuthFeatures = (env) => {
         delete request.session;
       }
       return oidcUser ? mapToOpenwhydUser(oidcUser) : null;
+    },
+
+    hasJustLoggedIn(request) {
+      return hasJustLoggedIn(request);
     },
 
     async sendPasswordChangeRequest(email) {
@@ -83,12 +88,15 @@ exports.makeAuthFeatures = (env) => {
       await auth0.patchUser(userId, { name });
     },
 
+    /**
+     * @param {string} userId
+     * @throws {ManagementApiError} if the user could not be deleted from Auth0
+     */
     async deleteUser(userId) {
-      await auth0
-        .deleteUser(userId)
-        .catch((err) =>
-          console.trace('failed to delete user from Auth0:', err),
-        );
+      await auth0.deleteUser(userId).catch((err) => {
+        // already deleted, e.g. when retrying after another step of the deletion failed
+        if (err.statusCode !== 404) throw err;
+      });
     },
   };
 };

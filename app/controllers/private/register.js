@@ -246,6 +246,12 @@ exports.controller = async function (request, getParams, response, features) {
       response.renderHTML(htmlRedirect('/'));
       return;
     }
+    if (!features.auth.hasJustLoggedIn(request)) {
+      // e.g. session opened on another device before the account was deleted
+      // => let Auth0 check that the user still exists, instead of re-creating their profile
+      response.renderHTML(htmlRedirect('/login'));
+      return;
+    }
     const { username, ...newUser } = newUserFromAuth0;
     console.log(
       `New user from Auth0, id: ${newUser.id}, username: ${username}`,
@@ -275,5 +281,9 @@ exports.controller = async function (request, getParams, response, features) {
   else if (request.method.toLowerCase() === 'post')
     // sent by (new) register form
     exports.registerInvitedUser(request, request.body, response);
+  else if (features.auth)
+    // the legacy signup form can't be used when Auth0 is enabled.
+    // note: don't redirect to /signup, to prevent an infinite loop if Auth0's session can't be read
+    response.redirect('/');
   else inviteController.renderRegisterPage(request, getParams, response);
 };

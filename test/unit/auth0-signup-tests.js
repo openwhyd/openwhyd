@@ -63,6 +63,7 @@ describe('signup from Auth0', function () {
       logToConsole: () => {},
       oidc: {
         isAuthenticated: () => true,
+        idTokenClaims: { iat: Date.now() / 1000 }, // has just signed up
         user: {
           sub: `auth0|${USER_ID}`,
           name: 'john.doe@example.com',

@@ -1,3 +1,31 @@
+## [1.67.1](https://github.com/openwhyd/openwhyd/compare/v1.67.0...v1.67.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **auth:** redirect invited visitors to Auth0 signup ([#1028](https://github.com/openwhyd/openwhyd/issues/1028)) ([d21d86a](https://github.com/openwhyd/openwhyd/commit/d21d86a0bed9ef1ef86a878b230c4fef6b025906)), closes [#1024](https://github.com/openwhyd/openwhyd/issues/1024)
+
+# [1.67.0](https://github.com/openwhyd/openwhyd/compare/v1.66.7...v1.67.0) (2026-12-27)
+
+
+### Features
+
+* **admin:** find users by id, email or handle ([#1032](https://github.com/openwhyd/openwhyd/issues/1032)) ([f3dd315](https://github.com/openwhyd/openwhyd/commit/f3dd3151bdded512f449eb7c0ae5dfd94d79abbe))
+
+## [1.66.7](https://github.com/openwhyd/openwhyd/compare/v1.66.6...v1.66.7) (2026-12-27)
+
+
+### Bug Fixes
+
+* **email:** handle non-JSON MailerSend error responses ([#1029](https://github.com/openwhyd/openwhyd/issues/1029)) ([93d2b6a](https://github.com/openwhyd/openwhyd/commit/93d2b6a11dfba1fbd08ec66a6b83eb4cb4eeb4e5)), closes [openwhyd/openwhyd#842](https://github.com/openwhyd/openwhyd/issues/842)
+
+## [1.66.6](https://github.com/openwhyd/openwhyd/compare/v1.66.5...v1.66.6) (2026-12-27)
+
+
+### Bug Fixes
+
+* **user:** only accept POST requests to delete accounts ([#1030](https://github.com/openwhyd/openwhyd/issues/1030)) ([8dfa5eb](https://github.com/openwhyd/openwhyd/commit/8dfa5eb372468a57f355fce4b572520682c23118))
+
 ## [1.66.5](https://github.com/openwhyd/openwhyd/compare/v1.66.4...v1.66.5) (2026-12-26)
 
 

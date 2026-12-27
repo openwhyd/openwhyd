@@ -12,6 +12,7 @@ export type OpenwhydUser = {
 export interface AuthFeatures {
   injectExpressRoutes(app: Express, urlPrefix: string): void;
   getAuthenticatedUser(request: Request): OpenwhydUser;
+  hasJustLoggedIn(request: Request): boolean;
   sendPasswordChangeRequest(email: string): Promise<void>;
   setUserHandle(
     userId: string,

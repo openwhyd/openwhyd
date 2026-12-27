@@ -4,6 +4,7 @@
  **/
 
 const snip = require('../../snip.js');
+const { toObjectIdOrNull } = require('../../models/mongodb.js');
 const userModel = require('../../models/user.js');
 const AdminLists = require('../../templates/adminLists.js').AdminLists;
 
@@ -36,6 +37,28 @@ const handlers = {
   },
 };
 
+// SEARCH
+
+const MAX_USERS = 600;
+
+/**
+ * @param {unknown} q - id, email address or handle of a user. Other types than string are ignored, to prevent NoSQL injection.
+ * @returns {string} empty string => no filter
+ */
+const cleanSearchQuery = (q) => (typeof q === 'string' ? q.trim() : '');
+
+// some emails are stored with uppercase characters
+const CASE_INSENSITIVE = { locale: 'en', strength: 2 };
+
+/** @param {string} q */
+function makeUserCriteria(q) {
+  if (!q) return {};
+  const criteria = [{ email: q }, { handle: q }];
+  // 24 characters => 12-character strings are valid ObjectIds too, but can be handles
+  const _id = q.length === 24 ? toObjectIdOrNull(q) : null;
+  return { $or: _id ? [{ _id }, ...criteria] : criteria };
+}
+
 // ADMIN CONSOLE TEMPLATES
 
 async function renderItem(item) {
@@ -45,12 +68,12 @@ async function renderItem(item) {
   return {
     id: item.id || item._id,
     name: item.name,
-    nameSuffix: item.handle ? ' (' + item.handle + ')' : '',
+    nameSuffix: item.handle ? ' (' + snip.htmlEntities(item.handle) + ')' : '',
     href: '/u/' + (item.id || item._id),
     info: [
-      /*"Email: " +*/ item.email,
+      /*"Email: " +*/ snip.htmlEntities(item.email),
       //	(item.handle ? "handle: " + item.handle : null),
-      'Registered on ' + date,
+      `Registered on ${date} - <a href="/admin/users?action=export&_id=${item._id}">export (JSON)</a>`,
       (item.iBy
         ? 'invited by ' +
           snip.htmlEntities(
@@ -64,19 +87,38 @@ async function renderItem(item) {
   };
 }
 
-async function renderTemplate(items) {
+const renderSearchForm = (q) =>
+  [
+    '<form method="get" action="/admin/users">',
+    `<input type="search" name="q" value="${snip.htmlEntities(q)}" placeholder="id, email or handle" autocapitalize="off" />`,
+    '<input type="submit" value="search" />',
+    q ? '<a href="/admin/users">show latest users</a>' : '',
+    '</form>',
+  ].join('\n');
+
+/**
+ * @param {any[]} items
+ * @param {string} q
+ */
+async function renderTemplate(items, q) {
   const users = [];
   for (const i in items) users.push(await renderItem(items[i]));
 
   const console = new AdminLists();
-  console.addWideList(users, 'Users', ['rename', 'delete'], {});
+  console.addHtml(renderSearchForm(q));
+  console.addWideList(
+    users,
+    q ? `Users found: ${users.length}` : `Latest ${MAX_USERS} users`,
+    users.length ? ['rename', 'delete'] : null,
+    {},
+  );
 
   // the handler will be called AFTER the confirmation dialog
   console.addScript(
     [
       '$("input[value=rename]").click(function(e){',
       '	e.preventDefault();',
-      '	var _id = getSelectedCheckbox(document.forms[0]._id).shift();', // take the first selected item
+      '	var _id = getSelectedCheckbox(document.querySelector(".wideList form")._id).shift();', // take the first selected item
       '	var oldName = $("input[value="+_id+"]").parent().find(".itemName").text().trim();',
       '	if (!oldName)',
       '		return alert("You must check a user first, then click on rename.");',
@@ -90,7 +132,10 @@ async function renderTemplate(items) {
     ].join('\n'),
   );
 
-  return console.renderPage({ title: 'whyd user management console' });
+  return console.renderPage({
+    title: 'whyd user management console',
+    refreshQuery: q && `q=${encodeURIComponent(q)}&`, // keep the search results when refreshing
+  });
 }
 
 // MAIN CONTROLLER / REQUEST HANDLING CODE
@@ -124,18 +169,28 @@ exports.handleRequest = async function (
 
   reqParams = reqParams || {};
 
-  if (reqParams.action && handlers[reqParams.action])
-    handlers[reqParams.action](reqParams, renderResult, features);
-  else
-    userModel.fetchMulti(
-      {},
-      { sort: [['_id', 'desc']], limit: 600 },
-      async function (users) {
-        renderResult({
-          html: await renderTemplate(/*mongodb.usernames*/ users),
-        });
-      },
+  if (reqParams.action === 'export') {
+    await userModel.renderDataExport(response, reqParams._id);
+    return;
+  }
+
+  const handler = reqParams.action && handlers[reqParams.action];
+
+  if (handler === handlers.delete && request.method.toLowerCase() !== 'post') {
+    console.warn(
+      `[admin.users] rejected user deletion: not a POST request, admin uId: ${user.id}`,
     );
+    response.badRequest('User deletion requires a POST request');
+  } else if (handler) handler(reqParams, renderResult, features);
+  else {
+    const q = cleanSearchQuery(reqParams.q);
+    const users = await userModel.fetchMulti(makeUserCriteria(q), {
+      sort: [['_id', 'desc']],
+      limit: MAX_USERS,
+      ...(q && { collation: CASE_INSENSITIVE }),
+    });
+    renderResult({ html: await renderTemplate(users, q) });
+  }
 };
 
 /** @param {Features} features */

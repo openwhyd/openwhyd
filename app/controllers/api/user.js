@@ -12,7 +12,7 @@
 // http://localhost:8080/admin/db/find.txt?col=user&email=admin%2Btest@gmail.com
 // POST http://localhost:8080/signup?email=admin%2Btest@gmail.com&password=coco&ajax=1&includeUser=1
 // http://localhost:8080/api/user
-// http://localhost:8080/admin/users?action=delete&_id=<...>
+// POST http://localhost:8080/admin/users with action=delete&_id=<...>
 
 const snip = require('../../snip.js');
 const postModel = require('../../models/post.js');
@@ -25,6 +25,8 @@ const { sanitizeApiResponse } = require('./safeApiErrors.js');
 
 // for when called through subdir controller
 const SEQUENCED_PARAMETERS = { _1: 'id', _2: 'action' }; //[null, "id", "action"];
+
+const DELETION_REQUIRES_POST = 'Account deletion requires a POST request';
 
 const PROFILE_IMAGE_UPDATE_FAILED =
   'Your profile image could not be updated. Please try again.';
@@ -115,13 +117,17 @@ const publicActions = {
         `deleting user id: ${p.loggedUser.id}, handle: ${p.loggedUser.handle}`,
       );
       userModel.delete(features, { _id: p.loggedUser.id }, function (r) {
-        console.log('deleted user', p.loggedUser.id, r);
-      });
-      notifEmails.sendUserDeleted(p.loggedUser.id, p.loggedUser.name);
-      cb({
-        ok: 1,
-        message:
-          'We are deleting your Openwhyd account. Sorry to see you leave...',
+        if (r.error) {
+          cb({ error: r.error });
+          return;
+        }
+        console.log('deleted user', p.loggedUser.id);
+        notifEmails.sendUserDeleted(p.loggedUser.id, p.loggedUser.name);
+        cb({
+          ok: 1,
+          message:
+            'Your Openwhyd account was deleted. Sorry to see you leave...',
+        });
       });
     }
   },
@@ -397,11 +403,25 @@ async function fetchUserByIdOrHandle(uidOrHandle, options, cb) {
   else userModel.fetchByHandle(uidOrHandle, returnUser);
 }
 
-function handlePublicRequest(loggedUser, reqParams, callback, features) {
+function handlePublicRequest(
+  loggedUser,
+  reqParams,
+  callback,
+  features,
+  isPostRequest,
+) {
   // transforming sequential parameters to named parameters
   reqParams = snip.translateFields(reqParams, SEQUENCED_PARAMETERS);
 
   const handler = publicActions[reqParams.action];
+  if (handler === publicActions.delete && !isPostRequest) {
+    // compare handlers instead of action names, because `?action[]=delete` also resolves to this handler
+    console.warn(
+      `[api.user] rejected account deletion: not a POST request, uId: ${loggedUser?.id}`,
+    );
+    callback({ error: DELETION_REQUIRES_POST });
+    return true;
+  }
   if (handler) {
     reqParams.loggedUser = loggedUser;
     handler(reqParams, callback, features);
@@ -454,12 +474,26 @@ function handleAuthRequest(loggedUser, reqParams, callback, features) {
 }
 
 // old name: setUserFields()
-function handleRequest(loggedUser, reqParams, callback, features) {
+function handleRequest(
+  loggedUser,
+  reqParams,
+  callback,
+  features,
+  isPostRequest,
+) {
   console.log('api.user.handleRequest', {
     action: reqParams.action ?? '(EDIT)',
   });
   try {
-    if (handlePublicRequest(loggedUser, reqParams, callback, features))
+    if (
+      handlePublicRequest(
+        loggedUser,
+        reqParams,
+        callback,
+        features,
+        isPostRequest,
+      )
+    )
       return true;
   } catch (e) {
     return callback({ error: e });
@@ -473,6 +507,7 @@ function handleRequest(loggedUser, reqParams, callback, features) {
 const USER_FACING_ERRORS = [
   'user not found',
   'Please log in first',
+  DELETION_REQUIRES_POST,
   'user not logged in',
   'You must enter a username', // from userModel.setHandle()
   /^Must be at least \d+ characters long$/,
@@ -489,6 +524,7 @@ const USER_FACING_ERRORS = [
   'This email already belongs to another user',
   PROFILE_IMAGE_UPDATE_FAILED, // cause already logged by uploadCtr.renameTo()
   COVER_IMAGE_UPDATE_FAILED, // cause already logged by uploadCtr.renameTo()
+  userModel.ACCOUNT_DELETION_FAILED, // cause already logged by userModel.delete()
 ];
 
 function localRendering(reqParams, result) {
@@ -507,11 +543,18 @@ exports.controller = async function (request, reqParams, response, features) {
   reqParams = reqParams || {};
 
   const loggedUser = await request.checkLogin(/*response*/);
+  const isPostRequest = request.method.toLowerCase() === 'post';
+  if (reqParams.action === 'export' && loggedUser) {
+    // only the data of the logged in user can be exported from here
+    await userModel.renderDataExport(response, '' + loggedUser._id);
+    return;
+  }
   handleRequest(
     loggedUser,
-    request.method.toLowerCase() === 'post' ? request.body : reqParams,
+    isPostRequest ? request.body : reqParams,
     (result) => response.renderJSON(localRendering(reqParams, result)),
     features,
+    isPostRequest,
   );
 };
 
