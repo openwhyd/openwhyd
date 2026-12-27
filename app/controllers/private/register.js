@@ -226,6 +226,17 @@ async function getHandleForNewUser({ id, handle: username }) {
 }
 
 /**
+ * Let Auth0 (and its clients, e.g. native apps) refer to the user's current avatar.
+ * This URL never changes, so it only has to be sent once per user.
+ * @param {import('../../lib/my-http-wrapper/http/AuthFeatures.js').OpenwhydUser} userFromAuth0
+ * @param {{ auth: import('../../lib/my-http-wrapper/http/AuthFeatures.js').AuthFeatures }} features
+ */
+function shareAvatarWithAuth0({ id, img }, features) {
+  const avatarUrl = config.userImg(id);
+  if (img !== avatarUrl) features.auth.setUserPicture(id, avatarUrl);
+}
+
+/**
  * Handler of API route used for user registration / signup.
  * @param {*} request
  * @param {*} getParams
@@ -236,10 +247,6 @@ exports.controller = async function (request, getParams, response, features) {
   request.logToConsole('register.controller', request.method);
   const newUserFromAuth0 = features.auth?.getAuthenticatedUser(request);
   if (newUserFromAuth0) {
-    // Let Auth0 (and its clients, e.g. native apps) refer to the user's current avatar.
-    // This URL never changes, so it only has to be sent once per user.
-    const avatarUrl = config.userImg(newUserFromAuth0.id);
-    const hasAvatarUrl = newUserFromAuth0.img === avatarUrl;
     /** @type {import('../../infrastructure/mongodb/types.js').UserDocument} */
     const existing = await new Promise((resolve) =>
       userModel.fetchByUid(newUserFromAuth0.id, resolve),
@@ -249,8 +256,8 @@ exports.controller = async function (request, getParams, response, features) {
         `User signing up from Auth0 already exists in our database: ${existing.id}, handle: ${existing.handle}`,
       );
       // all users come here after logging in => also update the ones who signed up a while ago
-      if (!hasAvatarUrl && features.auth.hasJustLoggedIn(request))
-        features.auth.setUserPicture(existing.id, avatarUrl); // no need to wait
+      if (features.auth.hasJustLoggedIn(request))
+        shareAvatarWithAuth0(newUserFromAuth0, features);
       response.renderHTML(htmlRedirect('/'));
       return;
     }
@@ -261,7 +268,8 @@ exports.controller = async function (request, getParams, response, features) {
       return;
     }
     const { handle: username, ...newUser } = newUserFromAuth0; // username is not validated yet
-    if (hasAvatarUrl) newUser.img = '/images/blank_user.gif'; // otherwise, the avatar would redirect to itself
+    if (newUser.img === config.userImg(newUser.id))
+      newUser.img = '/images/blank_user.gif'; // otherwise, the avatar would redirect to itself
     console.log(
       `New user from Auth0, id: ${newUser.id}, username: ${username}`,
     );
@@ -275,7 +283,7 @@ exports.controller = async function (request, getParams, response, features) {
         `New user from Auth0, stored with _id: ${storedUser._id}, handle: ${storedUser.handle}`,
       );
       notifEmails.sendRegWelcomeAsync(storedUser);
-      if (!hasAvatarUrl) features.auth.setUserPicture(newUser.id, avatarUrl); // no need to wait
+      shareAvatarWithAuth0(newUserFromAuth0, features);
       response.renderHTML(htmlRedirect('/')); // in reality, this ends up redirecting to the consent request page
     } else {
       console.error(`New user from Auth0, failed to be stored in db`);

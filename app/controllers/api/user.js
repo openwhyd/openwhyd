@@ -14,6 +14,7 @@
 // http://localhost:8080/api/user
 // POST http://localhost:8080/admin/users with action=delete&_id=<...>
 
+const config = require('../../models/config.js');
 const snip = require('../../snip.js');
 const postModel = require('../../models/post.js');
 const userModel = require('../../models/user.js');
@@ -184,7 +185,7 @@ const fieldSetters = {
   name: function (p, cb, features) {
     userModel.renameUser(features, p._id, p.name, cb);
   },
-  img: function (p, cb) {
+  img: function (p, cb, features) {
     if (typeof p.img !== 'string')
       return cb({ error: PROFILE_IMAGE_UPDATE_FAILED });
     userModel.fetchByUid(p._id, async function (user) {
@@ -215,7 +216,9 @@ const fieldSetters = {
             ),
           );
       }
-      // note: no need to inform Auth0, it refers to /img/u/<uid>, which redirects to the current image
+      // Auth0 refers to /img/u/<uid>, which redirects to the current image.
+      // It may not know that URL yet, if the user logged in a while ago.
+      features.auth?.setUserPicture(p._id, config.userImg(p._id));
     });
   },
   cvrImg: function (p, cb) {

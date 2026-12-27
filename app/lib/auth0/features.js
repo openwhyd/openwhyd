@@ -89,12 +89,12 @@ exports.makeAuthFeatures = (env) => {
     },
 
     /**
-     * Never throws: Openwhyd does not depend on the picture stored by Auth0.
+     * Runs in the background: Openwhyd does not depend on the picture stored by Auth0.
      * @param {string} userId
      * @param {string} pictureUrl - absolute URL
      */
-    async setUserPicture(userId, pictureUrl) {
-      await auth0
+    setUserPicture(userId, pictureUrl) {
+      auth0
         .patchUser(userId, { picture: pictureUrl })
         .catch((err) =>
           console.error(

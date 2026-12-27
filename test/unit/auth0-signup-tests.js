@@ -63,7 +63,7 @@ describe('signup from Auth0', function () {
       AUTH0_CLIENT_SECRET: 'x',
       AUTH0_ISSUER_BASE_URL: 'https://dummy.eu.auth0.com',
     });
-    auth.setUserPicture = async (...args) => {
+    auth.setUserPicture = (...args) => {
       pictureUpdates.push(args);
     };
     const request = {
