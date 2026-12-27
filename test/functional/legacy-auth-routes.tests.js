@@ -14,6 +14,7 @@ GET    /login               -> controllers.api.login
 POST   /login               -> controllers.api.login
 GET    /register            -> controllers.private.register
 POST   /register            -> controllers.private.register
+GET    /invite/{inviteCode} -> controllers.invite
 GET    /password            -> controllers.private.password
 POST   /password            -> controllers.private.password
 GET    /api/{_subCtr}       -> controllers.subdir
@@ -31,6 +32,8 @@ const LEGACY_REQUESTS = [
   ['GET', '/password'],
   ['POST', '/password'],
 ];
+
+const INVITE_CODE = '000000000000000000000001';
 
 function setEnv(vars) {
   for (const [name, value] of Object.entries(vars)) {
@@ -72,9 +75,14 @@ async function startServer({ withAuth0 }) {
     request: async (method, url) => {
       const response = await fetch(`http://127.0.0.1:${address.port}${url}`, {
         method,
+        redirect: 'manual',
         ...(method === 'POST' && { body: new URLSearchParams({ ajax: '1' }) }),
       });
-      return { status: response.status, body: await response.text() };
+      return {
+        status: response.status,
+        location: response.headers.get('location'),
+        body: await response.text(),
+      };
     },
     stop: async () => {
       await new Promise((resolve) => {
@@ -128,6 +136,18 @@ describe('legacy authentication routes', () => {
       const { body } = await server.request('GET', '/login');
       assert.equal(body, 'auth0');
     });
+
+    it('redirects invited visitors to Auth0 signup, instead of the legacy form', async () => {
+      const res = await server.request('GET', `/invite/${INVITE_CODE}`);
+      assert.equal(res.status, 302);
+      assert.equal(res.location, '/signup');
+    });
+
+    it('redirects visitors of GET /register to the home page, instead of the legacy form', async () => {
+      const res = await server.request('GET', '/register');
+      assert.equal(res.status, 302);
+      assert.equal(res.location, '/');
+    });
   });
 
   describe('when Auth0 is not enabled', () => {
@@ -146,5 +166,10 @@ describe('legacy authentication routes', () => {
         assert.equal(status, 200);
       });
     }
+
+    it('keeps the legacy form on GET /register', async () => {
+      const { body } = await server.request('GET', '/register');
+      assert.match(body, /<form action="\/register"/);
+    });
   });
 });
