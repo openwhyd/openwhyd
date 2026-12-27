@@ -2,9 +2,10 @@ const { promisify } = require('util');
 const assert = require('assert');
 
 const { OpenwhydTestEnv } = require('../OpenwhydTestEnv.js');
-const { ADMIN_USER } = require('../fixtures.js');
+const { ADMIN_USER, DUMMY_USER } = require('../fixtures.js');
 const apiClient = require('../api-client.js');
 
+const getRaw = promisify(apiClient.getRaw);
 const postRaw = promisify(apiClient.postRaw);
 const loginAs = promisify(apiClient.loginAs);
 
@@ -25,6 +26,60 @@ describe('security', function () {
 
   beforeEach(async () => {
     await openwhyd.reset(); // prevent side effects between tests by resetting db state
+  });
+
+  describe('Account deletion', () => {
+    const userExists = async ({ id }) =>
+      (await openwhyd.dumpCollection('user')).some(
+        (user) => user._id.toString() === id,
+      );
+
+    for (const path of [
+      '/api/user?action=delete',
+      '/api/user?action[]=delete',
+      `/api/user/${DUMMY_USER.id}/delete`,
+    ]) {
+      it(`should NOT delete the logged in user from GET ${path}`, async () => {
+        const { jar } = await loginAs(DUMMY_USER);
+        const { body } = await getRaw(jar, path);
+        assert.deepEqual(JSON.parse(body), {
+          error: 'Account deletion requires a POST request',
+        });
+        assert.equal(await userExists(DUMMY_USER), true);
+      });
+    }
+
+    it('should delete the logged in user from POST /api/user', async () => {
+      const { jar } = await loginAs(DUMMY_USER);
+      const { body } = await postRaw(jar, '/api/user', { action: 'delete' });
+      assert.equal(body.ok, 1);
+      // the API responds before the user is actually deleted
+      for (let i = 0; i < 20 && (await userExists(DUMMY_USER)); ++i)
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      assert.equal(await userExists(DUMMY_USER), false);
+    });
+
+    for (const param of ['action', 'action[]']) {
+      it(`should NOT let admins delete a user from GET /admin/users?${param}=delete`, async () => {
+        const { jar } = await loginAs(ADMIN_USER);
+        const { response } = await getRaw(
+          jar,
+          `/admin/users?${param}=delete&_id=${DUMMY_USER.id}`,
+        );
+        assert.equal(response.statusCode, 400);
+        assert.equal(await userExists(DUMMY_USER), true);
+      });
+    }
+
+    it('should let admins delete a user from POST /admin/users', async () => {
+      const { jar } = await loginAs(ADMIN_USER);
+      const { response } = await postRaw(jar, '/admin/users', {
+        action: 'delete',
+        _id: DUMMY_USER.id,
+      });
+      assert.equal(response.statusCode, 200);
+      assert.equal(await userExists(DUMMY_USER), false);
+    });
   });
 
   describe('Open Redirect from /login', () => {

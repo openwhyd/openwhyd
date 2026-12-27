@@ -1,3 +1,10 @@
+## [1.66.6](https://github.com/openwhyd/openwhyd/compare/v1.66.5...v1.66.6) (2026-12-27)
+
+
+### Bug Fixes
+
+* **user:** only accept POST requests to delete accounts ([#1030](https://github.com/openwhyd/openwhyd/issues/1030)) ([8dfa5eb](https://github.com/openwhyd/openwhyd/commit/8dfa5eb372468a57f355fce4b572520682c23118))
+
 ## [1.66.5](https://github.com/openwhyd/openwhyd/compare/v1.66.4...v1.66.5) (2026-12-26)
 
 

@@ -124,8 +124,14 @@ exports.handleRequest = async function (
 
   reqParams = reqParams || {};
 
-  if (reqParams.action && handlers[reqParams.action])
-    handlers[reqParams.action](reqParams, renderResult, features);
+  const handler = reqParams.action && handlers[reqParams.action];
+
+  if (handler === handlers.delete && request.method.toLowerCase() !== 'post') {
+    console.warn(
+      `[admin.users] rejected user deletion: not a POST request, admin uId: ${user.id}`,
+    );
+    response.badRequest('User deletion requires a POST request');
+  } else if (handler) handler(reqParams, renderResult, features);
   else
     userModel.fetchMulti(
       {},
