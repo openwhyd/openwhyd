@@ -1,3 +1,10 @@
+# [1.67.0](https://github.com/openwhyd/openwhyd/compare/v1.66.7...v1.67.0) (2026-12-27)
+
+
+### Features
+
+* **admin:** find users by id, email or handle ([#1032](https://github.com/openwhyd/openwhyd/issues/1032)) ([f3dd315](https://github.com/openwhyd/openwhyd/commit/f3dd3151bdded512f449eb7c0ae5dfd94d79abbe))
+
 ## [1.66.7](https://github.com/openwhyd/openwhyd/compare/v1.66.6...v1.66.7) (2026-12-27)
 
 
