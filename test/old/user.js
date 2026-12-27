@@ -146,7 +146,7 @@ exports.makeTests = function (p) {
         fetchTestUser(function (testUser) {
           if (testUser)
             log(
-              'please delete the test user before running this test => /admin/users?action=delete&_id=' +
+              'please delete the test user before running this test, from /admin/users => _id: ' +
                 testUser._id,
             );
           cb(!testUser);
