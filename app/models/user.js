@@ -764,26 +764,37 @@ exports.setTwitterId = function (uId, twId, twTok, twSec, cb) {
     });
 };
 
+/**
+ * Normalize a username, and check that it complies with our rules.
+ * Does not check if it's already taken by another user.
+ * @returns {{ handle: string, error?: undefined } | { error: string, handle?: undefined }}
+ */
+exports.validateHandle = function (username) {
+  if (!username) return { error: 'You must enter a username' };
+  username = ('' + username).trim().toLowerCase();
+  if (username.length < USERNAME_MIN_LENGTH)
+    return {
+      error: 'Must be at least ' + USERNAME_MIN_LENGTH + ' characters long',
+    };
+  if (username.length > USERNAME_MAX_LENGTH)
+    return {
+      error: 'Must be less than ' + USERNAME_MAX_LENGTH + ' characters long',
+    };
+  if (!USERNAME_REGEX.test(username))
+    return { error: 'Special characters are not allowed' };
+  if (!isNaN(username)) return { error: 'Numbers are not allowed' };
+  if (USERNAME_RESERVED[username])
+    return { error: 'This username is reserved' };
+  return { handle: username };
+};
+
 /** @param {{auth?: import('../lib/my-http-wrapper/http/AuthFeatures.js').AuthFeatures}} features */
-exports.setHandle = function (features, uId, username, handler) {
+exports.setHandle = function (features, uId, rawUsername, handler) {
   function res(result) {
     handler && handler(result);
   }
-  if (!username) return res({ error: 'You must enter a username' });
-  username = ('' + username).trim().toLowerCase();
-  if (username.length < USERNAME_MIN_LENGTH)
-    return res({
-      error: 'Must be at least ' + USERNAME_MIN_LENGTH + ' characters long',
-    });
-  if (username.length > USERNAME_MAX_LENGTH)
-    return res({
-      error: 'Must be less than ' + USERNAME_MAX_LENGTH + ' characters long',
-    });
-  if (!USERNAME_REGEX.test(username))
-    return res({ error: 'Special characters are not allowed' });
-  if (!isNaN(username)) return res({ error: 'Numbers are not allowed' });
-  if (USERNAME_RESERVED[username])
-    return res({ error: 'This username is reserved' });
+  const { handle: username, error } = exports.validateHandle(rawUsername);
+  if (!username) return res({ error });
 
   exports.fetchByHandle(username, async function (user) {
     if (user && '' + user._id != '' + uId)

@@ -4,6 +4,10 @@
 
 const DATABASE_CONNECTION_NAME = 'Username-Password-Authentication';
 
+// The username is not a standard OIDC claim => it must be added to the ID token
+// by a post-login Action, cf "Auth0 setup" in docs/INSTALL.md.
+const USERNAME_CLAIM = 'https://openwhyd.org/username';
+
 const findMissingEnvVars = (env) => {
   const missing = [];
   if (!env.AUTH0_SECRET) missing.push('AUTH0_SECRET');
@@ -40,7 +44,11 @@ exports.hasJustLoggedIn = (request, maxAgeSeconds = 10 * 60) => {
   );
 };
 
-/** @typedef {{ sub: string, name: string, email: string, picture: string }} OidcUser */
+/**
+ * User, as described by Auth0. It keeps the names used by Auth0 (e.g. username, picture),
+ * mapToOpenwhydUser() converts them to the ones used in our database (e.g. handle, img).
+ * @typedef {{ sub: string, name: string, email: string, picture: string, username?: string }} OidcUser
+ */
 
 /**
  * @param {import('express').Request} request
@@ -55,7 +63,14 @@ exports.getAuthenticatedUser = (request) => {
   if (typeof name !== 'string') throw new Error('invalid name');
   if (typeof email !== 'string') throw new Error('invalid email');
   if (typeof picture !== 'string') throw new Error('invalid picture');
-  return { sub, name, email, picture };
+  const username = request.oidc.user?.[USERNAME_CLAIM];
+  return {
+    sub,
+    name,
+    email,
+    picture,
+    ...(typeof username === 'string' && { username }),
+  };
 };
 
 /**
@@ -63,13 +78,12 @@ exports.getAuthenticatedUser = (request) => {
  * @returns {import('../my-http-wrapper/http/AuthFeatures').OpenwhydUser}
  */
 exports.mapToOpenwhydUser = (oidcUser) => {
-  // note: for some reason, the username provided during signup is not included in oidcUser
   return {
     id: exports.getUserIdFromOidcUser(oidcUser),
     name: oidcUser.name.split('@')[0], // while we tested signups, name===email. => extract the user name from email address
     email: oidcUser.email,
     img: oidcUser.picture,
-    // handle: oidcUser.username, // TODO: check that it complies with our rules, first
+    handle: oidcUser.username, // not validated yet, cf getHandleForNewUser()
   };
 };
 

@@ -5,6 +5,8 @@ export type OpenwhydUser = {
   name: string;
   email: string;
   img: string;
+  /** Username chosen during signup, if known. To be validated before storing it in our database. */
+  handle?: string;
 };
 
 export interface AuthFeatures {

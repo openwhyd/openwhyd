@@ -193,6 +193,23 @@ If you want to test Deezer Connect, you will need your server to be reachable th
 - `AUTH0_CLIENT_SECRET` (optional, to be set if you want to use Auth0 as identity provider, instead of storing password hashes in our database)
 - `AUTH0_SECRET` (optional, to be set if you want to use Auth0 as identity provider, instead of storing password hashes in our database)
 
+### Auth0 setup
+
+Auth0 does not include usernames in ID tokens. To let Openwhyd save the username chosen during signup as the user's handle, create an Action with the "Login / Post Login" trigger, deploy it, and add it to the post-login flow:
+
+```js
+exports.onExecutePostLogin = async (event, api) => {
+  if (event.user.username) {
+    api.idToken.setCustomClaim(
+      'https://openwhyd.org/username',
+      event.user.username,
+    );
+  }
+};
+```
+
+Without this Action, or if the username does not comply with our rules, new users have no handle until they set one from their settings.
+
 ### Other variables to update
 
 The value of following constants is required to connect to the corresponding APIs:
