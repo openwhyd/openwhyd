@@ -5,7 +5,8 @@ const assert = require('assert');
 process.appParams = process.appParams || { paths: {} };
 process.appParams.genuineSignupSecret ??= 'dummy';
 process.appParams.urlPrefix ??= 'http://localhost';
-Object.assign(require('../../app/models/config.js'), process.appParams);
+const config = require('../../app/models/config.js');
+Object.assign(config, process.appParams);
 
 const mongodb = require('../../app/models/mongodb.js');
 const notifEmails = require('../../app/models/notifEmails.js');
@@ -19,6 +20,8 @@ describe('signup from Auth0', function () {
   let originals;
   let savedUser;
   let takenHandles;
+  let pictureUpdates;
+  let avatarUrl;
 
   beforeEach(() => {
     originals = {
@@ -30,6 +33,8 @@ describe('signup from Auth0', function () {
     notifEmails.sendRegWelcomeAsync = () => {};
     savedUser = null;
     takenHandles = [];
+    pictureUpdates = [];
+    avatarUrl = `${config.urlPrefix}/img/u/${USER_ID}`; // urlPrefix depends on other test files
     mongodb.collections = {
       user: {
         findOne: (query, cb) => {
@@ -51,19 +56,22 @@ describe('signup from Auth0', function () {
     console.warn = originals.warn;
   });
 
-  const signup = async (claims) => {
+  const signup = async (claims, { iat = Date.now() / 1000 } = {}) => {
     const auth = makeAuthFeatures({
       AUTH0_SECRET: 'x',
       AUTH0_CLIENT_ID: 'x',
       AUTH0_CLIENT_SECRET: 'x',
       AUTH0_ISSUER_BASE_URL: 'https://dummy.eu.auth0.com',
     });
+    auth.setUserPicture = async (...args) => {
+      pictureUpdates.push(args);
+    };
     const request = {
       method: 'GET',
       logToConsole: () => {},
       oidc: {
         isAuthenticated: () => true,
-        idTokenClaims: { iat: Date.now() / 1000 }, // has just signed up
+        idTokenClaims: { iat }, // default: has just signed up
         user: {
           sub: `auth0|${USER_ID}`,
           name: 'john.doe@example.com',
@@ -106,6 +114,32 @@ describe('signup from Auth0', function () {
       assert(!('handle' in user));
     });
   }
+
+  it('should give the URL of the avatar to Auth0 when signing up', async () => {
+    const user = await signup({});
+    assert.equal(user.img, 'https://example.com/picture.png');
+    assert.deepEqual(pictureUpdates, [[USER_ID, avatarUrl]]);
+  });
+
+  it('should give the URL of the avatar to Auth0 when an existing user logs in, only once', async () => {
+    savedUser = { id: USER_ID, img: '/uAvatarImg/a.jpg' };
+    await signup({});
+    assert.deepEqual(pictureUpdates, [[USER_ID, avatarUrl]]);
+    await signup({ picture: avatarUrl });
+    assert.equal(pictureUpdates.length, 1);
+    assert.equal(savedUser.img, '/uAvatarImg/a.jpg');
+  });
+
+  it('should not send the avatar again to Auth0 for an old session', async () => {
+    savedUser = { id: USER_ID };
+    await signup({}, { iat: Date.now() / 1000 - 24 * 60 * 60 });
+    assert.deepEqual(pictureUpdates, []);
+  });
+
+  it('should not save an avatar that redirects to itself', async () => {
+    const user = await signup({ picture: avatarUrl });
+    assert.equal(user.img, '/images/blank_user.gif');
+  });
 
   it('should save the user without handle if the username is taken', async () => {
     takenHandles = ['johndoe'];

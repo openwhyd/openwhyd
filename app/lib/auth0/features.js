@@ -89,6 +89,21 @@ exports.makeAuthFeatures = (env) => {
     },
 
     /**
+     * Never throws: Openwhyd does not depend on the picture stored by Auth0.
+     * @param {string} userId
+     * @param {string} pictureUrl - absolute URL
+     */
+    async setUserPicture(userId, pictureUrl) {
+      await auth0
+        .patchUser(userId, { picture: pictureUrl })
+        .catch((err) =>
+          console.error(
+            `[auth0] failed to update the picture of user ${userId}: ${err.message}`,
+          ),
+        );
+    },
+
+    /**
      * @param {string} userId
      * @throws {ManagementApiError} if the user could not be deleted from Auth0
      */

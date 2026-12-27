@@ -215,7 +215,7 @@ const fieldSetters = {
             ),
           );
       }
-      // TODO: inform Auth0, if applicable
+      // note: no need to inform Auth0, it refers to /img/u/<uid>, which redirects to the current image
     });
   },
   cvrImg: function (p, cb) {

@@ -6,6 +6,7 @@
  * @author adrienjoly, whyd
  */
 
+const config = require('../../models/config.js');
 const userModel = require('../../models/user.js');
 const followModel = require('../../models/follow.js');
 const emailModel = require('../../models/email.js'); // for validation
@@ -235,6 +236,10 @@ exports.controller = async function (request, getParams, response, features) {
   request.logToConsole('register.controller', request.method);
   const newUserFromAuth0 = features.auth?.getAuthenticatedUser(request);
   if (newUserFromAuth0) {
+    // Let Auth0 (and its clients, e.g. native apps) refer to the user's current avatar.
+    // This URL never changes, so it only has to be sent once per user.
+    const avatarUrl = config.userImg(newUserFromAuth0.id);
+    const hasAvatarUrl = newUserFromAuth0.img === avatarUrl;
     /** @type {import('../../infrastructure/mongodb/types.js').UserDocument} */
     const existing = await new Promise((resolve) =>
       userModel.fetchByUid(newUserFromAuth0.id, resolve),
@@ -243,6 +248,9 @@ exports.controller = async function (request, getParams, response, features) {
       console.log(
         `User signing up from Auth0 already exists in our database: ${existing.id}, handle: ${existing.handle}`,
       );
+      // all users come here after logging in => also update the ones who signed up a while ago
+      if (!hasAvatarUrl && features.auth.hasJustLoggedIn(request))
+        features.auth.setUserPicture(existing.id, avatarUrl); // no need to wait
       response.renderHTML(htmlRedirect('/'));
       return;
     }
@@ -253,6 +261,7 @@ exports.controller = async function (request, getParams, response, features) {
       return;
     }
     const { handle: username, ...newUser } = newUserFromAuth0; // username is not validated yet
+    if (hasAvatarUrl) newUser.img = '/images/blank_user.gif'; // otherwise, the avatar would redirect to itself
     console.log(
       `New user from Auth0, id: ${newUser.id}, username: ${username}`,
     );
@@ -266,6 +275,7 @@ exports.controller = async function (request, getParams, response, features) {
         `New user from Auth0, stored with _id: ${storedUser._id}, handle: ${storedUser.handle}`,
       );
       notifEmails.sendRegWelcomeAsync(storedUser);
+      if (!hasAvatarUrl) features.auth.setUserPicture(newUser.id, avatarUrl); // no need to wait
       response.renderHTML(htmlRedirect('/')); // in reality, this ends up redirecting to the consent request page
     } else {
       console.error(`New user from Auth0, failed to be stored in db`);

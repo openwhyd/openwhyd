@@ -20,5 +20,6 @@ export interface AuthFeatures {
   ): Promise<{ usernameTaken: boolean }>;
   setUserEmail(userId: string, email: string): Promise<void>;
   setUserProfileName(userId: string, email: string): Promise<void>;
+  setUserPicture(userId: string, pictureUrl: string): Promise<void>;
   deleteUser(userId: string): Promise<void>;
 }
