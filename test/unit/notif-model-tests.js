@@ -43,9 +43,9 @@ describe('notif model: getUserNotifs()', () => {
     collections.user = {
       find: ({ _id }) => {
         queries.user++;
-        const ids = _id.$in.map(String);
+        const ids = new Set(_id.$in.map(String));
         return {
-          toArray: async () => AUTHORS.filter((a) => ids.includes(a._id)),
+          toArray: async () => AUTHORS.filter((a) => ids.has(a._id)),
         };
       },
       findOne: async ({ _id }) => {

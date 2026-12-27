@@ -240,7 +240,7 @@ async function fetchUserNotifs(uId) {
 function fetchAndCacheUserNotifs(uId) {
   const key = '' + uId;
   const alreadyPending = pendingFetches.get(key);
-  if (alreadyPending) return alreadyPending;
+  if (alreadyPending !== undefined) return alreadyPending;
 
   const fetching = fetchUserNotifs(uId);
   pendingFetches.set(key, fetching);
