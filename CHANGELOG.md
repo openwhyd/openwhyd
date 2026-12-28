@@ -1,3 +1,10 @@
+# [1.69.0](https://github.com/openwhyd/openwhyd/compare/v1.68.3...v1.69.0) (2026-12-28)
+
+
+### Features
+
+* **auth:** let Auth0 refer to the user's current avatar ([#1039](https://github.com/openwhyd/openwhyd/issues/1039)) ([9ba1bc9](https://github.com/openwhyd/openwhyd/commit/9ba1bc9fdac7b2e2c14c8fb980458a5e709eff93))
+
 ## [1.68.3](https://github.com/openwhyd/openwhyd/compare/v1.68.2...v1.68.3) (2026-12-27)
 
 
