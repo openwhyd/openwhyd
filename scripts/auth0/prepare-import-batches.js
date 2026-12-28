@@ -15,6 +15,7 @@ let currentBatchNumber = 0;
 let currentBatchBytes = 0;
 let currentBatchUsers = [];
 let nextGeneratedUsername = 0;
+let skippedUsers = 0;
 
 const convertUser = (user) => {
   const defaultUsername =
@@ -60,6 +61,11 @@ const linesGenerator = readLinesGenerator(inputFile);
   try {
     for await (const line of linesGenerator) {
       const user = JSON.parse(line);
+      if (!user.pwd) {
+        // already on Auth0: signed up there, or processed by remove-legacy-passwords.js
+        skippedUsers++;
+        continue;
+      }
       if (
         currentBatchBytes +
           Buffer.byteLength(JSON.stringify(user), 'utf8') +
@@ -77,7 +83,7 @@ const linesGenerator = readLinesGenerator(inputFile);
     }
 
     await dumpCurrentBatch();
-    console.warn(`✅ done`);
+    console.warn(`✅ done (skipped ${skippedUsers} users without password)`);
   } catch (error) {
     console.error('❌ Error:', error);
   }
