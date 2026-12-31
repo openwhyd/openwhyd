@@ -50,10 +50,44 @@ function validatePostTrackRequest(requestBody) {
 
 exports.validatePostTrackRequest = validatePostTrackRequest;
 
+/** @type {import('ajv').JSONSchemaType<import('../domain/api/Features.js').AddCommentRequest>} */
+// @ts-ignore type checking for JSONSchemaType can only work if strictNullChecks is enabled
+const addCommentSchema = {
+  type: 'object',
+  properties: {
+    pId: { type: 'string' },
+    text: { type: 'string' },
+  },
+  required: ['pId', 'text'],
+  additionalProperties: false,
+};
+
+/**
+ * Parse comment data from request's payload/body.
+ * @param {import('express').Request['body']} requestBody
+ */
+function validateAddCommentRequest(requestBody) {
+  const ajv = new Ajv();
+  const validate = ajv.compile(addCommentSchema);
+  const valid = validate(requestBody);
+  assert.ok(
+    valid,
+    `Invalid addComment request: ${ajv.errorsText(validate.errors)}`,
+  );
+  return /** @type {import('../domain/api/Features.js').AddCommentRequest} */ (
+    requestBody
+  );
+}
+
+exports.validateAddCommentRequest = validateAddCommentRequest;
+
 /**
  * @param {import('express').Express} app with json body parser
  * @param {{ issuerBaseURL: string, urlPrefix: string }} authParams
- * @param {{ postTrack: import('../domain/api/Features.js').PostTrack }} features
+ * @param {{
+ *   postTrack: import('../domain/api/Features.js').PostTrack,
+ *   addComment?: import('../domain/api/Features.js').AddComment
+ * }} features
  */
 exports.injectOpenwhydAPIV2 = (app, authParams, features) => {
   const useAuth = auth({
@@ -130,4 +164,28 @@ exports.injectOpenwhydAPIV2 = (app, authParams, features) => {
         .json({ error: err.message });
     }
   });
+
+  if (features.addComment) {
+    app.post('/api/v2/addComment', async (request, response) => {
+      try {
+        console.log('/api/v2/addComment');
+
+        const user = await getUserFromAuthorizationHeader(
+          request,
+          response,
+          'comments:write',
+        );
+
+        const addCommentRequest = validateAddCommentRequest(request.body);
+
+        const comment = await features.addComment(user, addCommentRequest);
+        response.status(200).json(comment);
+      } catch (err) {
+        console.warn('/api/v2/addComment err:', err);
+        response
+          .status(err instanceof ErrorWithStatusCode ? err.statusCode : 400)
+          .json({ error: err.message });
+      }
+    });
+  }
 };

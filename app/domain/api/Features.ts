@@ -34,3 +34,30 @@ export type PostTrack = (
   user: User,
   postTrackRequest: PostTrackRequest,
 ) => Promise<{ url: string }>;
+
+/**
+ * Expected payload/body of requests to `POST /api/v2/addComment`
+ */
+export type AddCommentRequest = {
+  pId: string;
+  text: string;
+};
+
+/**
+ * Comment document returned after insertion.
+ */
+export type Comment = {
+  _id: import('mongodb').ObjectId;
+  uId: string;
+  uNm: string;
+  pId: string;
+  text: string;
+};
+
+/**
+ * Add a comment to a track.
+ */
+export type AddComment = (
+  user: User,
+  addCommentRequest: AddCommentRequest,
+) => Promise<Comment>;
