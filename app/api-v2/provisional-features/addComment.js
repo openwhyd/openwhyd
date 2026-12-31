@@ -15,8 +15,10 @@ async function addComment(user, addCommentRequest) {
     throw new ErrorWithStatusCode(400, 'invalid parameter: pId');
   }
 
+  const canonicalPostId = pId.toLowerCase();
+
   const post = await new Promise((resolve) =>
-    postModel.fetchPostById(pId, resolve),
+    postModel.fetchPostById(canonicalPostId, resolve),
   );
 
   if (!post) {
@@ -27,7 +29,7 @@ async function addComment(user, addCommentRequest) {
     const insertion = commentModel.insert(
       {
         uId: user.id,
-        pId,
+        pId: canonicalPostId,
         text,
       },
       (result) => {

@@ -192,6 +192,27 @@ describe('addComment API', () => {
     });
   });
 
+  it('normalizes uppercase post IDs before inserting comments', async () => {
+    const uppercasePostId = postId.toUpperCase();
+
+    const response = await authenticatedRequest()
+      .send({ pId: uppercasePostId, text: 'Hello!' })
+      .expect(200);
+
+    assert.equal(response.body.pId, postId);
+    assert.equal(response.body.text, 'Hello!');
+
+    assert.equal(lookupCount, 1);
+    assert.equal(postLookupCount, 1);
+    assert.equal(insertCount, 1);
+
+    assert.deepEqual(insertedCommentData, {
+      uId: user.id,
+      pId: postId,
+      text: 'Hello!',
+    });
+  });
+
   it('rejects a missing text field', async () => {
     const response = await authenticatedRequest()
       .send({ pId: postId })
