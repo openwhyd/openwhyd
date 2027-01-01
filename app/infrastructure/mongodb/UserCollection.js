@@ -11,6 +11,14 @@ const User = require('../../domain/user/User');
 const mongodb = require('../../models/mongodb');
 // const searchModel = require('../../models/search');
 
+class UserNotFoundError extends Error {
+  constructor() {
+    super('User is unknown');
+  }
+}
+
+exports.UserNotFoundError = UserNotFoundError;
+
 /**
  * MongoDB implementation of the UserRepository interface.
  * Persists User instances in the "user" collection.
@@ -45,7 +53,7 @@ exports.userCollection = {
  */
 function checkUserIsValid(userDocument) {
   if (userDocument == null) {
-    throw Error('User is unknown');
+    throw new UserNotFoundError();
   }
   return userDocument;
 }

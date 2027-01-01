@@ -9,9 +9,11 @@ const assert = require('node:assert');
 const { injectOpenwhydAPIV2 } = require('../../app/api-v2/OpenwhydApiV2.js');
 const {
   userCollection,
+  UserNotFoundError,
 } = require('../../app/infrastructure/mongodb/UserCollection.js');
 const User = require('../../app/domain/user/User.js');
 
+const { UNEXPECTED_ERROR } = require('../../app/api-v2/errors.js');
 const postModel = require('../../app/models/post.js');
 const commentModel = require('../../app/models/comment.js');
 const {
@@ -128,7 +130,7 @@ describe('addComment API', () => {
     const payload = encode({
       iss: issuer,
       aud: audience,
-      sub: 'auth0|123',
+      sub: 'auth0|507f1f77bcf86cd799439000',
       exp: Math.floor(Date.now() / 1000) + 60,
       ...claims,
     });
@@ -155,7 +157,7 @@ describe('addComment API', () => {
       .expect('Content-Type', /json/)
       .expect(401);
 
-    assert.equal(response.body.error, 'Unauthorized');
+    assert.match(response.body.error, /Authorization: Bearer/);
     assert.equal(lookupCount, 0);
     assert.equal(insertCount, 0);
   });
@@ -167,7 +169,7 @@ describe('addComment API', () => {
       .send({ pId: postId, text: 'Hello!' })
       .expect(403);
 
-    assert.equal(typeof response.body.error, 'string');
+    assert.match(response.body.error, /lacks the "comments:write" scope/);
     assert.equal(lookupCount, 0);
     assert.equal(insertCount, 0);
   });
@@ -296,6 +298,121 @@ describe('addComment API', () => {
     assert.equal(response.body.error, commentModel.TOO_QUICK_ERROR);
   });
 
+  it('rejects an empty text', async () => {
+    const response = await authenticatedRequest()
+      .send({ pId: postId, text: ' ' })
+      .expect(400);
+
+    assert.equal(response.body.error, 'invalid parameter: text is empty');
+    assert.equal(insertCount, 0);
+  });
+
+  it('returns 500 instead of 404 when the post cannot be fetched from the database', async () => {
+    postModel.fetchPostById = (id, callback) => callback(undefined);
+
+    const response = await authenticatedRequest()
+      .send({ pId: postId, text: 'Hello!' })
+      .expect(500);
+
+    assert.equal(response.body.error, UNEXPECTED_ERROR);
+  });
+
+  it('tells when the access token has expired', async () => {
+    const response = await request(app)
+      .post('/api/v2/addComment')
+      .auth(makeToken({ scope: 'comments:write', exp: 1 }), { type: 'bearer' })
+      .send({ pId: postId, text: 'Hello!' })
+      .expect(401);
+
+    assert.match(response.body.error, /has expired. Please refresh it/);
+  });
+
+  it('tells why the access token is invalid', async () => {
+    const response = await request(app)
+      .post('/api/v2/addComment')
+      .auth(makeToken({ scope: 'comments:write', aud: 'other-api' }), {
+        type: 'bearer',
+      })
+      .send({ pId: postId, text: 'Hello!' })
+      .expect(401);
+
+    assert.match(response.body.error, /Unexpected 'aud' value/);
+  });
+
+  /** @type {Array<[string, () => string]>} */
+  const brokenAuthServers = [
+    ['unreachable', () => 'http://127.0.0.1:1/'],
+    ['failing', () => `${issuer}not-found/`],
+  ];
+  for (const [description, url] of brokenAuthServers) {
+    it(`returns 503 without details when the authentication service is ${description}`, async () => {
+      const appWithoutAuth = express();
+      injectOpenwhydAPIV2(
+        appWithoutAuth,
+        { issuerBaseURL: url(), urlPrefix: 'http://localhost' },
+        { postTrack: async () => ({ url: '' }), addComment },
+      );
+
+      const originalConsoleError = console.error;
+      const logs = [];
+      console.error = (...args) => logs.push(args.join(' '));
+      let response;
+      try {
+        response = await request(appWithoutAuth)
+          .post('/api/v2/addComment')
+          .auth(makeToken({ scope: 'comments:write' }), { type: 'bearer' })
+          .expect(503);
+      } finally {
+        console.error = originalConsoleError;
+      }
+
+      assert.equal(logs.length, 1); // logged once, on a single line, with the endpoint
+      assert.match(
+        logs[0],
+        /^\[api\.v2\] \/api\/v2\/addComment ERROR: [^\n]+$/,
+      );
+
+      assert.match(response.body.error, /try again later/);
+      assert.doesNotMatch(response.body.error, /fetch|ECONN|127\.0\.0\.1/);
+    });
+  }
+
+  it('returns 401 when the user does not exist', async () => {
+    userCollection.getByUserId = async () => {
+      throw new UserNotFoundError();
+    };
+
+    const response = await authenticatedRequest()
+      .send({ pId: postId, text: 'Hello!' })
+      .expect(401);
+
+    assert.match(response.body.error, /not found on Openwhyd/);
+  });
+
+  it('returns 401 when the token does not belong to an Openwhyd user', async () => {
+    await request(app)
+      .post('/api/v2/addComment')
+      .auth(makeToken({ scope: 'comments:write', sub: 'app@clients' }), {
+        type: 'bearer',
+      })
+      .send({ pId: postId, text: 'Hello!' })
+      .expect(401);
+
+    assert.equal(lookupCount, 0);
+  });
+
+  it('does not disclose database errors', async () => {
+    userCollection.getByUserId = async () => {
+      throw new Error('connect ECONNREFUSED 10.0.0.1:27017');
+    };
+
+    const response = await authenticatedRequest()
+      .send({ pId: postId, text: 'Hello!' })
+      .expect(500);
+
+    assert.equal(response.body.error, UNEXPECTED_ERROR);
+  });
+
   it('rejects an invalid post ID', async () => {
     const response = await authenticatedRequest()
       .send({ pId: 'invalid-id', text: 'Hello!' })
@@ -307,7 +424,7 @@ describe('addComment API', () => {
   });
 
   it('returns 404 when the post does not exist', async () => {
-    postModel.fetchPostById = (id, callback) => callback(undefined);
+    postModel.fetchPostById = (id, callback) => callback(null);
 
     const response = await authenticatedRequest()
       .send({ pId: postId, text: 'Hello!' })
@@ -326,9 +443,9 @@ describe('addComment API', () => {
 
     const response = await authenticatedRequest()
       .send({ pId: postId, text: 'Hello!' })
-      .expect(400);
+      .expect(500);
 
-    assert.equal(response.body.error, 'comment insertion failed');
+    assert.equal(response.body.error, UNEXPECTED_ERROR);
     assert.equal(insertCount, 1);
   });
 
@@ -340,9 +457,9 @@ describe('addComment API', () => {
 
     const response = await authenticatedRequest()
       .send({ pId: postId, text: 'Hello!' })
-      .expect(400);
+      .expect(500);
 
-    assert.equal(response.body.error, 'username lookup failed');
+    assert.equal(response.body.error, UNEXPECTED_ERROR);
     assert.equal(insertCount, 1);
   });
 });

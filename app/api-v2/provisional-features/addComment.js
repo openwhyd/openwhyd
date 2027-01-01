@@ -3,6 +3,7 @@
 const mongodb = require('../../models/mongodb.js');
 const postModel = require('../../models/post.js');
 const commentModel = require('../../models/comment.js');
+const { makeLoggedUnexpectedError } = require('../errors.js');
 const { ErrorWithStatusCode } = require('../../lib/ErrorWithStatusCode.js');
 
 /**
@@ -15,11 +16,20 @@ async function addComment(user, addCommentRequest) {
     throw new ErrorWithStatusCode(400, 'invalid parameter: pId');
   }
 
+  if (!text.trim()) {
+    throw new ErrorWithStatusCode(400, 'invalid parameter: text is empty');
+  }
+
   const canonicalPostId = pId.toLowerCase();
 
   const post = await new Promise((resolve) =>
     postModel.fetchPostById(canonicalPostId, resolve),
   );
+
+  // fetchPostById() logs database errors, and then returns undefined instead of null
+  if (post === undefined) {
+    throw makeLoggedUnexpectedError();
+  }
 
   if (!post) {
     throw new ErrorWithStatusCode(404, 'post not found');

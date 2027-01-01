@@ -35,7 +35,7 @@ describe('postTrack API', () => {
       .expect('Content-Type', /json/)
       .expect(401); // thrown by checkAuthOrThrow()
 
-    assert.equal(response.body.error, 'Unauthorized'); // thrown by checkAuthOrThrow()
+    assert.match(response.body.error, /Authorization: Bearer/); // thrown by checkAuthOrThrow()
   });
 
   describe('postTrack API scopes', () => {
@@ -119,7 +119,7 @@ describe('postTrack API', () => {
       const payload = encode({
         iss: issuer,
         aud: audience,
-        sub: 'auth0|123',
+        sub: 'auth0|507f1f77bcf86cd799439000',
         exp: Math.floor(Date.now() / 1000) + 60,
         ...claims,
       });
@@ -261,7 +261,7 @@ describe('postTrack API', () => {
       const payload = encode({
         iss: issuer,
         aud: audience,
-        sub: 'auth0|123',
+        sub: 'auth0|507f1f77bcf86cd799439000',
         exp: Math.floor(Date.now() / 1000) + 60,
         ...claims,
       });
@@ -316,6 +316,32 @@ describe('postTrack API', () => {
 
       assert.equal(response.body.error, 'playlist not found: 99');
       assert.equal(savedPostDoc, null);
+    });
+
+    it('returns 400 when the url is not supported', async () => {
+      config.translateUrlToEid = () => undefined;
+      const response = await request(app)
+        .post('/api/v2/postTrack')
+        .auth(makeToken({ scope: 'post:track' }), { type: 'bearer' })
+        .send({ url: 'https://example.com', title: 'Open Your Mind' })
+        .expect(400);
+
+      assert.match(response.body.error, /URL of a track from YouTube/);
+    });
+
+    it('returns 500 without details when the track cannot be saved', async () => {
+      postModel.savePost = (doc, cb) => cb();
+      const response = await request(app)
+        .post('/api/v2/postTrack')
+        .auth(makeToken({ scope: 'post:track' }), { type: 'bearer' })
+        .send({
+          url: 'https://www.youtube.com/watch?v=0Py06HxGqdk',
+          title: 'Open Your Mind',
+        })
+        .expect(500);
+
+      assert.match(response.body.error, /unexpected error.*trying again later/);
+      assert.match(response.body.error, /openwhyd\/issues/);
     });
 
     it('returns 400 when toPlaylistId is not a number', async () => {

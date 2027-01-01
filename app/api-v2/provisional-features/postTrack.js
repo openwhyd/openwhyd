@@ -2,6 +2,7 @@
 
 const config = require('../../models/config.js');
 const postModel = require('../../models/post.js');
+const { makeLoggedUnexpectedError } = require('../errors.js');
 const { ErrorWithStatusCode } = require('../../lib/ErrorWithStatusCode.js');
 
 /**
@@ -27,7 +28,10 @@ async function postTrack(user, postTrackRequest) {
   // extract the youtube video id from the URL
   const eId = config.translateUrlToEid(postTrackRequest.url);
   if (!eId || !eId.startsWith('/yt/'))
-    throw new Error(`unsupported url: ${postTrackRequest.url}`);
+    throw new ErrorWithStatusCode(
+      400,
+      `unsupported url: ${postTrackRequest.url}. Please provide the URL of a track from YouTube. Other platforms supported by Openwhyd are not accepted by this endpoint yet.`,
+    );
   console.log(`/api/v2/postTrack, embed id: ${eId}`);
 
   // create document to be stored in DB
@@ -44,10 +48,14 @@ async function postTrack(user, postTrackRequest) {
 
   // store the post in DB + search index
   const posted = await new Promise((resolve, reject) =>
-    postModel.savePost(postDocument, (res) =>
-      res
-        ? resolve(res)
-        : reject(new Error('failed to post the track in database')),
+    postModel.savePost(
+      postDocument,
+      (res) =>
+        res
+          ? resolve(res)
+          : reject(
+              makeLoggedUnexpectedError(),
+            ) /* savePost() logs database errors */,
     ),
   );
   return { url: `${process.env.WHYD_URL_PREFIX}/c/${posted._id}` };
