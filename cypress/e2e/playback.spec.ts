@@ -83,11 +83,26 @@ context('Playback', () => {
     cy.contains('we could not play', { timeout: 5000 }).should('be.visible');
   });
 
-  context('with MP3 files that can not be loaded', () => {
+  context('with tracks that can not be loaded', () => {
     const BROKEN_MP3_URL = SAMPLE_MP3_URL.replace('sample-15s', 'missing'); // => HTTP 404
 
-    const postTrack = (name: string, url: string) =>
-      cy.postDummyTracks(1, { name, eId: `/fi/${url}` });
+    const postTrack = (name: string, eId: string) =>
+      cy.postDummyTracks(1, { name, eId });
+
+    const shouldSkipTrack = (eId: string) => {
+      // most recent tracks are listed first
+      postTrack('Working track', `/fi/${SAMPLE_MP3_URL}`);
+      postTrack('Broken track', eId);
+      cy.visit('/u/000000000000000000000002'); // profile page of user 'dummy'
+      cy.contains('.post', 'Broken track').find('a.thumb').click();
+
+      // should not wait for Playem's timeout (at least 10 seconds)
+      cy.get('#trackTitle', { timeout: 5000 }).should(
+        'contain.text',
+        'Working track',
+      );
+      cy.get('#btnPlay.playing').should('be.visible');
+    };
 
     beforeEach(() => {
       // the browser rejects the promise returned by audio.play(), for these files
@@ -99,23 +114,19 @@ context('Playback', () => {
     });
 
     it('should skip a broken MP3 track right away', () => {
-      // most recent tracks are listed first
-      postTrack('Working track', SAMPLE_MP3_URL);
-      postTrack('Broken track', BROKEN_MP3_URL);
-      cy.visit('/u/000000000000000000000002'); // profile page of user 'dummy'
-      cy.contains('.post', 'Broken track').find('a.thumb').click();
+      shouldSkipTrack(`/fi/${BROKEN_MP3_URL}`);
+    });
 
-      // should not wait for Playem's timeout (at least 10 seconds)
-      cy.get('#trackTitle', { timeout: 5000 }).should(
-        'contain.text',
-        'Working track',
-      );
-      cy.get('#btnPlay.playing').should('be.visible');
+    it('should skip a broken Jamendo track right away', () => {
+      cy.intercept(/api\.jamendo\.com\/v3\.0\/tracks\/file/, {
+        statusCode: 404,
+      });
+      shouldSkipTrack('/ja/1');
     });
 
     it('should stop after trying each track once, if they are all broken', () => {
-      postTrack('Broken track 1', `${BROKEN_MP3_URL}?1`);
-      postTrack('Broken track 2', `${BROKEN_MP3_URL}?2`);
+      postTrack('Broken track 1', `/fi/${BROKEN_MP3_URL}?1`);
+      postTrack('Broken track 2', `/fi/${BROKEN_MP3_URL}?2`);
       cy.visit('/u/000000000000000000000002'); // profile page of user 'dummy'
 
       const onError = cy.stub().as('onError');
