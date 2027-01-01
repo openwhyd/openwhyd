@@ -27,7 +27,7 @@ describe('legacy post API', () => {
 
     app = express();
     app.use(express.json());
-    app.post('/api/post', (req, res) => {
+    app.post('/api/post', async (req, res) => {
       Object.assign(req, {
         logToConsole: () => {},
         getUser: async () => ({ id: uId, name: 'test user' }),
@@ -40,7 +40,7 @@ describe('legacy post API', () => {
           /** @type {number} */ statusCode,
         ) => res.status(statusCode).json(body),
       });
-      controller(req, {}, res, /** @type {any} */ ({}));
+      await controller(req, {}, res, /** @type {any} */ ({}));
     });
   });
 

@@ -58,6 +58,7 @@ module.exports = tseslint.config(
         },
       ],
       '@typescript-eslint/no-deprecated': 'warn',
+      '@typescript-eslint/no-floating-promises': 'warn', // as expected by SonarCloud
       // rules that became stricter or were added in ESLint 9 / typescript-eslint 8: keep legacy behavior
       '@typescript-eslint/no-unused-expressions': 'warn',
       '@typescript-eslint/no-require-imports': 'off',
@@ -89,6 +90,17 @@ module.exports = tseslint.config(
       '@typescript-eslint/no-empty-function': 'warn',
       '@typescript-eslint/no-unused-vars': 'warn',
       '@typescript-eslint/no-this-alias': 'warn',
+    },
+  },
+  {
+    // Prevent unhandled rejections in directories that don't have any floating promise yet.
+    // To be extended to the other ones, once their warnings are fixed.
+    files: [
+      'app/{api-v2,domain,features,infrastructure,lib,workers}/**/*.{js,ts}',
+      'test/{functional,unit}/**/*.js',
+    ],
+    rules: {
+      '@typescript-eslint/no-floating-promises': 'error',
     },
   },
   {
