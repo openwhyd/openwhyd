@@ -10,7 +10,7 @@
  * - any other error is logged, and replaced by a generic message.
  */
 
-const { inspect } = require('node:util');
+const { logError } = require('../lib/log-error.js');
 const { ErrorWithStatusCode } = require('../lib/ErrorWithStatusCode.js');
 
 const UNEXPECTED_ERROR =
@@ -74,23 +74,11 @@ exports.makeLoggedUnexpectedError = () =>
  */
 exports.sendError = (endpoint, response, err) => {
   if (!(err instanceof ErrorWithStatusCode)) {
-    logUnexpectedError(endpoint, err);
+    logError(`[api.v2] ${endpoint}`, err);
     response.status(500).json({ error: UNEXPECTED_ERROR });
     return;
   }
-  if (err.cause) logUnexpectedError(endpoint, err.cause);
+  if (err.cause) logError(`[api.v2] ${endpoint}`, err.cause);
   else console.log(`${endpoint} responds ${err.statusCode}: ${err.message}`); // caused by the caller, or logged already
   response.status(err.statusCode).json({ error: err.message });
 };
-
-/**
- * Log on a single line, because each line written to stderr can trigger a notification.
- * @param {string} context
- * @param {unknown} err
- */
-function logUnexpectedError(context, err) {
-  const details = inspect(err); // includes the stack of errors, and the properties of other objects
-  console.error(
-    `[api.v2] ${context} ERROR: ${details.replace(/\s+/g, ' ').slice(0, 1000)}`,
-  );
-}

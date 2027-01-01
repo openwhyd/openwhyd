@@ -12,11 +12,17 @@ exports.controller = function (request, reqParams, response, features) {
   const subDir = splitted[1];
   const ctrName = splitted[2];
 
+  let controller;
   try {
     const safeCtrPath = `./${subDir}/${ctrName}`.replace(/\.\./g, '');
-    const { controller } = require(safeCtrPath);
-    controller(request, reqParams, response, features);
+    controller = require(safeCtrPath).controller;
   } catch (err) {
-    response.notFound();
+    // most likely: there is no controller for this path
   }
+  if (typeof controller !== 'function') {
+    response.notFound();
+    return;
+  }
+  // return the promise, if any, so that errors are handled by Application.js
+  return controller(request, reqParams, response, features);
 };
