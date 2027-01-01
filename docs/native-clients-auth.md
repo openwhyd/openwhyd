@@ -14,7 +14,19 @@ On openwhyd.org, all authentication is delegated to Auth0. The legacy `POST /log
 | `POST /api/v2/postTrack`  | `post:track`     | 1 request / 5 sec / IP  |
 | `POST /api/v2/addComment` | `comments:write` | 6 requests / min / user |
 
-Requests exceeding a rate limit receive a 429 response.
+### Errors
+
+When a request fails, endpoints respond with a JSON body: `{ "error": "<message>" }`. The message tells what went wrong and what to do. It may change, so clients should rely on the HTTP status:
+
+| Status | Meaning                                                                 | What to do                                                                                                                     |
+| ------ | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `400`  | Invalid request, e.g. missing field or unsupported URL                  | Fix the request, as explained in the message. Don't retry as is.                                                               |
+| `401`  | Missing, expired or invalid access token, or unknown user               | Refresh the access token, or log in again.                                                                                     |
+| `403`  | The access token lacks the scope of the endpoint                        | Request an access token that includes that scope.                                                                              |
+| `404`  | The requested item (e.g. post) was not found                            | Don't retry.                                                                                                                   |
+| `429`  | Rate limit exceeded                                                     | Wait before retrying, for the number of seconds of the `Retry-After` header if provided.                                       |
+| `500`  | Unexpected error on our side                                            | Retry later. If the problem persists, [open an issue](https://github.com/openwhyd/openwhyd/issues) with the time and endpoint. |
+| `503`  | The access token could not be verified (authentication service is down) | Retry later with the same access token: no need to log in again.                                                               |
 
 ### `POST /api/v2/addComment`
 
@@ -30,16 +42,11 @@ curl -X POST https://openwhyd.org/api/v2/addComment \
   -d '{ "pId": "<post id>", "text": "Great track!" }'
 ```
 
-Responses:
+Responds with the created comment, i.e. `{ _id, uId, uNm, pId, text }`, or with one of the [errors](#errors) above. Specific cases:
 
-- `200`: the created comment, i.e. `{ _id, uId, uNm, pId, text }`.
-- `400`: invalid payload, e.g. missing field, invalid `pId`, or text too long.
-- `401`: missing or invalid access token.
-- `403`: the access token lacks the `comments:write` scope.
+- `400`: missing field, invalid `pId`, text empty or too long.
 - `404`: post not found.
 - `429`: more than 6 requests in a minute (the `Retry-After` header tells how many seconds to wait), or less than 2 seconds after the user's previous comment on the same track.
-
-Errors are returned as `{ "error": "<message>" }`.
 
 ## Chosen approach and alternatives considered
 

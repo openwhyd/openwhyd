@@ -27,7 +27,10 @@ async function postTrack(user, postTrackRequest) {
   // extract the youtube video id from the URL
   const eId = config.translateUrlToEid(postTrackRequest.url);
   if (!eId || !eId.startsWith('/yt/'))
-    throw new Error(`unsupported url: ${postTrackRequest.url}`);
+    throw new ErrorWithStatusCode(
+      400,
+      `unsupported url: ${postTrackRequest.url}. Please provide the URL of a YouTube video.`,
+    );
   console.log(`/api/v2/postTrack, embed id: ${eId}`);
 
   // create document to be stored in DB

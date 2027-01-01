@@ -271,8 +271,7 @@ exports.savePost = function (postObj, handler) {
     if (error || !result) {
       console.error('post.savePost() error: ', error);
       handler();
-    }
-    if (result) {
+    } else {
       console.log('savePost::whenDone', { result });
       if (Array.isArray(result)) result = result[0];
       const post = await mongodb.collections['post'].findOne({

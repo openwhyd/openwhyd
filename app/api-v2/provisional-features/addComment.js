@@ -15,11 +15,20 @@ async function addComment(user, addCommentRequest) {
     throw new ErrorWithStatusCode(400, 'invalid parameter: pId');
   }
 
+  if (!text.trim()) {
+    throw new ErrorWithStatusCode(400, 'invalid parameter: text is empty');
+  }
+
   const canonicalPostId = pId.toLowerCase();
 
   const post = await new Promise((resolve) =>
     postModel.fetchPostById(canonicalPostId, resolve),
   );
+
+  // fetchPostById() swallows database errors, and then returns undefined instead of null
+  if (post === undefined) {
+    throw new Error(`failed to fetch post ${canonicalPostId}`);
+  }
 
   if (!post) {
     throw new ErrorWithStatusCode(404, 'post not found');
