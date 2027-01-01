@@ -28,6 +28,18 @@ When a request fails, endpoints respond with a JSON body: `{ "error": "<message>
 | `500`  | Unexpected error on our side                                            | Check whether the request was processed anyway (e.g. look for the track or comment) before retrying later, to avoid duplicates. If the problem persists, [open an issue](https://github.com/openwhyd/openwhyd/issues) with the time and endpoint. |
 | `503`  | The access token could not be verified (authentication service is down) | Retry later with the same access token: no need to log in again.                                                                                                                                                                                  |
 
+### `POST /api/v2/postTrack`
+
+Posts a track on the profile of the authenticated user. JSON payload (no other field is accepted):
+
+- `url` (string, required): URL of a YouTube video.
+- `title` (string, required): 200 characters maximum.
+- `description` (string): 5000 characters maximum.
+- `thumbnail` (string): URL of an image, starting with `https://`.
+- `toPlaylistId` (number): id of one of the user's playlists.
+
+Responds with `{ url }`, i.e. the page of the track on Openwhyd, or with one of the [errors](#errors) above.
+
 ### `POST /api/v2/addComment`
 
 Adds a comment to an existing track, on behalf of the authenticated user. JSON payload (both fields are required, no other field is accepted):

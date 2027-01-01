@@ -6,9 +6,38 @@ const { makeLoggedUnexpectedError } = require('../errors.js');
 const { ErrorWithStatusCode } = require('../../lib/ErrorWithStatusCode.js');
 
 /**
+ * Thumbnails are included in our pages (HTML attributes and CSS) => don't store arbitrary values.
+ * @param {string} thumbnail
+ * @returns {string} normalized URL
+ */
+function normalizeThumbnailUrl(thumbnail) {
+  const url = URL.canParse(thumbnail) ? new URL(thumbnail) : null;
+  if (url?.protocol !== 'https:') {
+    throw new ErrorWithStatusCode(
+      400,
+      'invalid parameter: thumbnail must be the URL of an image, starting with https://',
+    );
+  }
+  // URL() already encodes the other characters that could end a CSS url() or a HTML attribute
+  return url.href.replace(
+    /['()\\]/g,
+    (char) => `%${char.codePointAt(0).toString(16)}`,
+  );
+}
+
+/**
  * @type {import('../../domain/api/Features.js').PostTrack}
  */
 async function postTrack(user, postTrackRequest) {
+  const title = postTrackRequest.title.trim();
+  if (!title) {
+    throw new ErrorWithStatusCode(400, 'invalid parameter: title is empty');
+  }
+
+  const img = postTrackRequest.thumbnail
+    ? normalizeThumbnailUrl(postTrackRequest.thumbnail)
+    : undefined;
+
   // validate destination playlist if specified
   /** @type {{ id: number, name: string } | undefined} */
   let pl;
@@ -39,8 +68,8 @@ async function postTrack(user, postTrackRequest) {
     uId: user.id,
     uNm: user.name,
     eId,
-    name: postTrackRequest.title,
-    img: postTrackRequest.thumbnail,
+    name: title,
+    img,
     text: postTrackRequest.description,
     ...(pl ? { pl } : {}),
   };
@@ -69,10 +98,10 @@ module.exports = {
   requestSchema: {
     type: 'object',
     properties: {
-      url: { type: 'string' },
-      title: { type: 'string' },
-      thumbnail: { type: 'string', nullable: true },
-      description: { type: 'string', nullable: true },
+      url: { type: 'string', maxLength: 2000 },
+      title: { type: 'string', maxLength: 200 },
+      thumbnail: { type: 'string', maxLength: 2000, nullable: true },
+      description: { type: 'string', maxLength: 5000, nullable: true },
       toPlaylistId: { type: 'number', nullable: true },
     },
     required: ['url', 'title'],

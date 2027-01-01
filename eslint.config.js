@@ -43,6 +43,20 @@ module.exports = tseslint.config(
     rules: {
       'prettier/prettier': 'error',
       'n/prefer-node-protocol': 'error', // e.g. require('node:http') instead of require('http'), as expected by SonarCloud
+      'no-restricted-properties': [
+        'error',
+        // as expected by SonarCloud, like unicorn/prefer-code-point (that plugin requires ESLint 10)
+        {
+          property: 'charCodeAt',
+          message: 'Prefer `String#codePointAt()` over `String#charCodeAt()`.',
+        },
+        {
+          object: 'String',
+          property: 'fromCharCode',
+          message:
+            'Prefer `String.fromCodePoint()` over `String.fromCharCode()`.',
+        },
+      ],
       '@typescript-eslint/no-deprecated': 'warn',
       // rules that became stricter or were added in ESLint 9 / typescript-eslint 8: keep legacy behavior
       '@typescript-eslint/no-unused-expressions': 'warn',

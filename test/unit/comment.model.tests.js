@@ -56,6 +56,25 @@ describe('comment model', () => {
     assert.deepEqual(rejections, []);
   });
 
+  it('returns the inserted comment, even if the database fails right after insertion', async () => {
+    // @ts-ignore
+    mongodb.collections.comment.findOne = async (query) => {
+      if (query._id) throw new Error('db error');
+      return null;
+    };
+    const comment = await Promise.race([
+      insert(' hello '),
+      new Promise((resolve) => setTimeout(resolve, 100, 'no response')),
+    ]);
+    assert.deepEqual(comment, {
+      _id: 'dummy',
+      uId,
+      uNm: 'test user',
+      pId,
+      text: 'hello',
+    });
+  });
+
   it('rejects comments of more than 5000 characters', async () => {
     const result = await insert('a'.repeat(5001));
     assert.match(result.error, /too long/);
