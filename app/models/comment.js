@@ -156,8 +156,9 @@ exports.insert = async function (p, cb) {
       getCol()
         .insertOne(comment)
         .then(
-          async function (res) {
-            cb?.(await getCol().findOne({ _id: res.insertedId }));
+          function (res) {
+            // no need to fetch the comment from the db: if that failed, the caller would never be called back
+            cb?.({ _id: res.insertedId, ...comment });
             notifyUsers(comment);
           },
           (err) => cb({ error: err }),
