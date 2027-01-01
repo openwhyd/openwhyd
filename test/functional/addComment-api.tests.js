@@ -30,6 +30,7 @@ describe('addComment API', () => {
   const originalGetByUserId = userCollection.getByUserId;
   const originalFetchPostById = postModel.fetchPostById;
   const originalInsert = commentModel.insert;
+  const originalDisableRateLimit = process.env.DISABLE_RATE_LIMIT;
 
   let issuer;
   let server;
@@ -69,6 +70,7 @@ describe('addComment API', () => {
   });
 
   beforeEach(() => {
+    delete process.env.DISABLE_RATE_LIMIT;
     lookupCount = 0;
     postLookupCount = 0;
     insertCount = 0;
@@ -108,6 +110,9 @@ describe('addComment API', () => {
     userCollection.getByUserId = originalGetByUserId;
     postModel.fetchPostById = originalFetchPostById;
     commentModel.insert = originalInsert;
+    if (originalDisableRateLimit === undefined)
+      delete process.env.DISABLE_RATE_LIMIT;
+    else process.env.DISABLE_RATE_LIMIT = originalDisableRateLimit;
   });
 
   function makeToken(claims) {
@@ -220,6 +225,75 @@ describe('addComment API', () => {
 
     assert.equal(typeof response.body.error, 'string');
     assert.equal(insertCount, 0);
+  });
+
+  it('accepts a text of 5000 characters', async () => {
+    await authenticatedRequest()
+      .send({ pId: postId, text: 'a'.repeat(5000) })
+      .expect(200);
+
+    assert.equal(insertCount, 1);
+  });
+
+  it('rejects a text of more than 5000 characters', async () => {
+    const response = await authenticatedRequest()
+      .send({ pId: postId, text: 'a'.repeat(5001) })
+      .expect(400);
+
+    assert.match(response.body.error, /5000 characters/);
+    assert.equal(postLookupCount, 0);
+    assert.equal(insertCount, 0);
+  });
+
+  it('returns 429 after 6 requests per minute from the same user', async () => {
+    for (let i = 0; i < 6; i++) {
+      await authenticatedRequest()
+        .send({ pId: postId, text: 'Hello!' })
+        .expect(200);
+    }
+
+    const response = await authenticatedRequest()
+      .send({ pId: postId, text: 'Hello!' })
+      .expect('Content-Type', /json/)
+      .expect('Retry-After', /^\d+$/)
+      .expect(429);
+
+    assert.equal(
+      response.body.error,
+      'Too many comments, please try again later',
+    );
+    assert.equal(insertCount, 6);
+
+    // other users are not affected, even from the same IP address
+    userCollection.getByUserId = async () => new User('456', 'other user', []);
+    await authenticatedRequest()
+      .send({ pId: postId, text: 'Hello!' })
+      .expect(200);
+  });
+
+  it('does not limit the rate of requests if DISABLE_RATE_LIMIT is true', async () => {
+    process.env.DISABLE_RATE_LIMIT = 'true';
+
+    for (let i = 0; i < 7; i++) {
+      await authenticatedRequest()
+        .send({ pId: postId, text: 'Hello!' })
+        .expect(200);
+    }
+
+    assert.equal(insertCount, 7);
+  });
+
+  it('returns 429 when the comment model rejects a comment posted too quickly', async () => {
+    commentModel.insert = (data, callback) => {
+      callback({ error: commentModel.TOO_QUICK_ERROR });
+      return Promise.resolve();
+    };
+
+    const response = await authenticatedRequest()
+      .send({ pId: postId, text: 'Hello!' })
+      .expect(429);
+
+    assert.equal(response.body.error, commentModel.TOO_QUICK_ERROR);
   });
 
   it('rejects an invalid post ID', async () => {

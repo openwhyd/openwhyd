@@ -35,7 +35,11 @@ async function addComment(user, addCommentRequest) {
       (result) => {
         if (result?.error) {
           const error = result.error;
-          reject(new Error(error.message || String(error)));
+          reject(
+            error === commentModel.TOO_QUICK_ERROR
+              ? new ErrorWithStatusCode(429, error)
+              : new Error(error.message || String(error)),
+          );
         } else {
           resolve(result);
         }

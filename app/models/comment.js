@@ -12,6 +12,13 @@ const { fetchUserNameById } = require('./user.js');
 
 const MIN_COMMENT_DELAY = 2000; // min 2 seconds between comments
 
+const MAX_COMMENT_LENGTH = 5000; // in characters (unicode code points), to protect our database
+exports.MAX_COMMENT_LENGTH = MAX_COMMENT_LENGTH;
+
+const TOO_QUICK_ERROR =
+  "You're commenting too quickly! Please try again in a few seconds.";
+exports.TOO_QUICK_ERROR = TOO_QUICK_ERROR;
+
 function getCol() {
   return mongodb.collections['comment'];
 }
@@ -60,8 +67,8 @@ exports.fetch = async function (q, p, cb) {
 };
 
 function notifyUsers(comment) {
-  postModel.fetchPostById(comment.pId, function (post = {}) {
-    if (post.error || !post.uId) return;
+  postModel.fetchPostById(comment.pId, function (post) {
+    if (!post?.uId || post.error) return; // e.g. post not found
     const notifiedUidSet = {};
     const todo = [];
     // notif mentioned users
@@ -130,6 +137,12 @@ exports.insert = async function (p, cb) {
       cb({ error: 'missing field: ' + f });
       return;
     }
+  if ([...comment.text].length > MAX_COMMENT_LENGTH) {
+    cb({
+      error: `Your comment is too long (maximum: ${MAX_COMMENT_LENGTH} characters)`,
+    });
+    return;
+  }
   // make sure user is not spamming
   exports.fetchLast(p, function (lastC) {
     if (
@@ -137,10 +150,7 @@ exports.insert = async function (p, cb) {
       lastC.uId == comment.uId &&
       new Date() - lastC._id.getTimestamp() < MIN_COMMENT_DELAY
     )
-      cb({
-        error:
-          "You're commenting too quickly! Please try again in a few seconds.",
-      });
+      cb({ error: TOO_QUICK_ERROR });
     // actual insert
     else
       getCol()
