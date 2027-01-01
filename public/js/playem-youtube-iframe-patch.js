@@ -46,7 +46,7 @@ function YoutubeIframePlayer() {
   };
 
   // errors that would also happen when playing from the fallback iframe
-  const ERRORS_WITHOUT_FALLBACK = [2, 100];
+  const ERRORS_WITHOUT_FALLBACK = new Set([2, 100]);
 
   // turns errors from YoutubePlayer ({ source, code: YT event }) into a
   // serializable object that can be logged (js console, datadog) and stored.
@@ -281,7 +281,7 @@ function YoutubeIframePlayer() {
       videoId: videoId,
       via: kind === 'direct' ? window.location.host : IFRAME_HOST,
     });
-    if (kind === 'direct' && !ERRORS_WITHOUT_FALLBACK.includes(error.code)) {
+    if (kind === 'direct' && !ERRORS_WITHOUT_FALLBACK.has(error.code)) {
       console.warn(
         `YouTube error ${error.code} (${error.message}) on video ${videoId} from ${error.via} => retrying from ${IFRAME_HOST}`,
       );

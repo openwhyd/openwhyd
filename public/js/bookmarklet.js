@@ -310,7 +310,10 @@
         // this class holds a collections of elements that potentially reference streamable tracks
         const set = {};
         function normalize(url) {
-          if (typeof url === 'string' && !url.startsWith('javascript:')) {
+          if (
+            typeof url === 'string' &&
+            !/^(javascript|data|vbscript):/i.test(url) // these can't be URLs of streamable tracks
+          ) {
             return url.split('#')[0];
           } else {
             return undefined;

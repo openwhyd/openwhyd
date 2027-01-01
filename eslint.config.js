@@ -12,6 +12,7 @@ module.exports = tseslint.config(
     // Note: you can add files and globs to this list and to .prettierignore
     ignores: [
       '.*.js', // dot files, ignored by default with eslintrc
+      'misc/BrowserExt/**/bookmarklet.js', // copy of public/js/bookmarklet.js, cf `make chrome-extension`
       'public/**/*-min.js',
       'public/**/*.min.js',
       'public/**/*jquery*.js',
@@ -54,6 +55,7 @@ module.exports = tseslint.config(
       'unicorn/prefer-code-point': 'error',
       'unicorn/prefer-date-now': 'error',
       'unicorn/prefer-includes': 'error',
+      'unicorn/prefer-set-has': 'error',
       'n/prefer-node-protocol': 'error', // e.g. require('node:http') instead of require('http'), as expected by SonarCloud
       '@typescript-eslint/no-deprecated': 'warn',
       '@typescript-eslint/no-floating-promises': 'warn', // as expected by SonarCloud
@@ -91,8 +93,8 @@ module.exports = tseslint.config(
     },
   },
   {
-    // Files generated from public/js/bookmarklet*.ts: TypeScript transpiles object spreads into Object.assign()
-    files: ['public/js/bookmarklet.js', 'misc/BrowserExt/**/bookmarklet.js'],
+    // Generated from public/js/bookmarklet*.ts: TypeScript transpiles object spreads into Object.assign()
+    files: ['public/js/bookmarklet.js'],
     rules: { 'prefer-object-spread': 'off' },
   },
   {
