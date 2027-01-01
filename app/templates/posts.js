@@ -76,7 +76,7 @@ function loadReposts(posts, cb) {
 
 function renderCommentDate(when) {
   const date = new Date(when);
-  const ago = new Date() - date;
+  const ago = Date.now() - date;
   if (ago < 1000 * 60 * 60 * 24) return snip.renderTime(date);
   else if (ago < 1000 * 60 * 60 * 24 * 32)
     return snip.renderShortMonthYear(date);
@@ -147,7 +147,7 @@ exports.preparePost = async function (post, options) {
     ' ' +
     date.getFullYear();
 
-  let ago = new Date() - when;
+  let ago = Date.now() - when;
   if (ago < 1000 * 60 * 60 * 24 * 32) ago = snip.renderTimestamp(ago);
   else ago = snip.renderShortMonthYear(when);
 

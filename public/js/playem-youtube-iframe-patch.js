@@ -25,7 +25,7 @@ function YoutubeIframePlayer() {
 
 (function () {
   const isLocal =
-    window.location.href.indexOf('http://localhost:') === 0 ||
+    window.location.href.startsWith('http://localhost:') ||
     /^https?:\/\/(\w+)\.openwhyd\.(\w+)(:8080)?\//.test(window.location.href);
 
   const IFRAME_HOST = isLocal
@@ -54,14 +54,12 @@ function YoutubeIframePlayer() {
     const err = error || {};
     const code =
       err.code && typeof err.code === 'object' ? err.code.data : err.code;
-    return Object.assign(
-      {
-        source: err.source || 'YoutubePlayer',
-        code: code,
-        message: YOUTUBE_ERRORS[code] || 'unknown YouTube error',
-      },
-      details,
-    );
+    return {
+      source: err.source || 'YoutubePlayer',
+      code: code,
+      message: YOUTUBE_ERRORS[code] || 'unknown YouTube error',
+      ...details,
+    };
   }
 
   // plays YouTube videos from an iframe hosted on IFRAME_HOST
@@ -283,7 +281,7 @@ function YoutubeIframePlayer() {
       videoId: videoId,
       via: kind === 'direct' ? window.location.host : IFRAME_HOST,
     });
-    if (kind === 'direct' && ERRORS_WITHOUT_FALLBACK.indexOf(error.code) < 0) {
+    if (kind === 'direct' && !ERRORS_WITHOUT_FALLBACK.includes(error.code)) {
       console.warn(
         `YouTube error ${error.code} (${error.message}) on video ${videoId} from ${error.via} => retrying from ${IFRAME_HOST}`,
       );

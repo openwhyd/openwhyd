@@ -87,7 +87,7 @@ const opts = {
     reduce,
     opts,
   );
-  console.warn(`⏲  Duration: ${(new Date() - startDate) / 1000} seconds`); // => ~3 mn (instead of 8 from db)
+  console.warn(`⏲  Duration: ${(Date.now() - startDate) / 1000} seconds`); // => ~3 mn (instead of 8 from db)
 
   console.log(JSON.stringify(results, null, 2));
 })();

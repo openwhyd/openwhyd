@@ -38,7 +38,7 @@ const fetch = function (url, cb) {
     cb(res);
     delete window[cbName];
   };
-  include(url + (url.indexOf('?') == -1 ? '?' : '&') + 'callback=' + cbName);
+  include(url + (!url.includes('?') ? '?' : '&') + 'callback=' + cbName);
 };
 
 fetch('/api/user', function (res) {

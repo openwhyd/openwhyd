@@ -81,7 +81,7 @@ function makeBookmarklet({ pageDetectors }: { pageDetectors: PageDetector[] }) {
       // this class holds a collections of elements that potentially reference streamable tracks
       const set = {};
       function normalize(url) {
-        if (typeof url === 'string' && !/^javascript:/.test(url)) {
+        if (typeof url === 'string' && !url.startsWith('javascript:')) {
           return url.split('#')[0];
         } else {
           return undefined;

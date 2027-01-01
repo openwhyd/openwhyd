@@ -78,10 +78,11 @@ exports.cleanFilePath = function (filepath) {
 exports.actualFilePath = function (filepath, allowedDirs = userDataDirs) {
   if (typeof filepath !== 'string' || !filepath)
     throw new Error(`invalid file path: ${filepath}`);
-  const actualPath =
-    filepath.indexOf(exports.config.whydPath) === 0
-      ? filepath
-      : exports.config.whydPath + (filepath[0] != '/' ? '/' : '') + filepath;
+  const actualPath = filepath.startsWith(exports.config.whydPath)
+    ? filepath
+    : exports.config.whydPath +
+      (!filepath.startsWith('/') ? '/' : '') +
+      filepath;
   const resolvedPath = path.resolve(actualPath);
   if (!allowedDirs.some((dir) => resolvedPath.startsWith(dir)))
     throw new Error(`file path is not in an allowed directory: ${filepath}`);
@@ -212,7 +213,7 @@ exports.controller = async function (request, reqParams, response) {
   }
 
   function renderImg(uri, defaultImg) {
-    if (uri && ('' + uri).indexOf('//') != -1) {
+    if (uri && ('' + uri).includes('//')) {
       const args = request.url.indexOf('?');
       response.temporaryRedirect(
         uri.replace('http:', '') + (args > -1 ? request.url.substr(args) : ''),

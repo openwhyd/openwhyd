@@ -23,9 +23,7 @@ async function getRecentPostsByDescendingNumberOfReposts(params) {
   const sinceId =
     params.sinceId ??
     mongodb.ObjectId(
-      mongodb.dateToHexObjectId(
-        new Date(new Date().getTime() - HOT_TRACK_TIME_WINDOW),
-      ),
+      mongodb.dateToHexObjectId(new Date(Date.now() - HOT_TRACK_TIME_WINDOW)),
     );
   return (
     await mongodb.collections['post']

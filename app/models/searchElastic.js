@@ -239,7 +239,7 @@ exports.indexBulk = function (docs, cb) {
       continue;
     }
     for (const field in u)
-      if (field[0] == '_') meta[field] = u[field];
+      if (field.startsWith('_')) meta[field] = u[field];
       else data[field] = u[field];
     bulkStr +=
       JSON.stringify({ index: meta }) + '\n' + JSON.stringify(data) + '\n';

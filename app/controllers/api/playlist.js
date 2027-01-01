@@ -75,7 +75,7 @@ exports.actions = {
     }
     const imgPath = uploadCtr.getPlaylistImagePath({ uId, id });
     userModel.fetchPlaylist(uId, id, function (pl) {
-      if (img.indexOf('blank') == -1)
+      if (!img.includes('blank'))
         uploadCtr.renameTo(img, imgPath, uId, (error) =>
           // Note: error was already logged by renameTo()
           error ? cb({ error: PLAYLIST_IMAGE_UPDATE_FAILED }) : cb(pl),

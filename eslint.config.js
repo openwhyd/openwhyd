@@ -4,6 +4,7 @@ const tseslint = require('typescript-eslint');
 const prettierConfig = require('eslint-config-prettier');
 const prettierPlugin = require('eslint-plugin-prettier');
 const nodePlugin = require('eslint-plugin-n');
+const { default: unicornPlugin } = require('eslint-plugin-unicorn');
 const async = require('eslint-config-async');
 
 module.exports = tseslint.config(
@@ -26,7 +27,11 @@ module.exports = tseslint.config(
   ...tseslint.configs.recommended,
   prettierConfig,
   {
-    plugins: { prettier: prettierPlugin, n: nodePlugin },
+    plugins: {
+      prettier: prettierPlugin,
+      n: nodePlugin,
+      unicorn: unicornPlugin,
+    },
     languageOptions: {
       parserOptions: {
         project: 'tsconfig.json',
@@ -42,21 +47,14 @@ module.exports = tseslint.config(
     },
     rules: {
       'prettier/prettier': 'error',
+      // rules that SonarCloud checks too
+      'prefer-object-spread': 'error',
+      '@typescript-eslint/prefer-string-starts-ends-with': 'error',
+      'unicorn/prefer-array-find': 'error',
+      'unicorn/prefer-code-point': 'error',
+      'unicorn/prefer-date-now': 'error',
+      'unicorn/prefer-includes': 'error',
       'n/prefer-node-protocol': 'error', // e.g. require('node:http') instead of require('http'), as expected by SonarCloud
-      'no-restricted-properties': [
-        'error',
-        // as expected by SonarCloud, like unicorn/prefer-code-point (that plugin requires ESLint 10)
-        {
-          property: 'charCodeAt',
-          message: 'Prefer `String#codePointAt()` over `String#charCodeAt()`.',
-        },
-        {
-          object: 'String',
-          property: 'fromCharCode',
-          message:
-            'Prefer `String.fromCodePoint()` over `String.fromCharCode()`.',
-        },
-      ],
       '@typescript-eslint/no-deprecated': 'warn',
       '@typescript-eslint/no-floating-promises': 'warn', // as expected by SonarCloud
       // rules that became stricter or were added in ESLint 9 / typescript-eslint 8: keep legacy behavior
@@ -91,6 +89,11 @@ module.exports = tseslint.config(
       '@typescript-eslint/no-unused-vars': 'warn',
       '@typescript-eslint/no-this-alias': 'warn',
     },
+  },
+  {
+    // Files generated from public/js/bookmarklet*.ts: TypeScript transpiles object spreads into Object.assign()
+    files: ['public/js/bookmarklet.js', 'misc/BrowserExt/**/bookmarklet.js'],
+    rules: { 'prefer-object-spread': 'off' },
   },
   {
     // Prevent unhandled rejections in directories that don't have any floating promise yet.

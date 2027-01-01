@@ -187,7 +187,7 @@ global.timeAgoWithString = function (timestamp) {
     return MONTHS_SHORT[t.getMonth()] + (sameYear ? '' : ' ' + t.getFullYear());
   };
 
-  let ago = new Date() - timestamp;
+  let ago = Date.now() - timestamp;
   if (ago < 1000 * 60 * 60 * 24 * 32) {
     ago = renderTimestamp(ago);
   } else {

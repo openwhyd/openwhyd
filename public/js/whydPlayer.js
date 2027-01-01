@@ -172,7 +172,7 @@ function WhydPlayer() {
 
     const classes = $body.attr('class').split(' ');
     for (const i in classes)
-      if (classes[i].indexOf('playing_') == 0) $body.removeClass(classes[i]);
+      if (classes[i].startsWith('playing_')) $body.removeClass(classes[i]);
     $body.addClass('playing_' + currentTrack.playerName);
 
     $trackSrc.attr('href', currentTrack.metadata.url);
@@ -777,8 +777,7 @@ function WhydPlayer() {
         }, 10);
         return false;
       };
-  if (window.location.href.indexOf('#autoplay') != -1)
-    window.whydPlayer.playAll();
+  if (window.location.href.includes('#autoplay')) window.whydPlayer.playAll();
 
   console.log('Playem is ready!');
 })();

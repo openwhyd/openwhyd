@@ -32,6 +32,15 @@ if [ -n "$FAILED" ]; then
   done <<< "$FAILED"
 fi
 
+# issues reported by SonarCloud don't always make its check fail, but they must be fixed too
+SONAR_ISSUES=$(gh api "$REPO/commits/$SHA/check-runs?per_page=100" \
+  --jq '.check_runs[] | select(.app.slug == "sonarqubecloud" and .conclusion == "success" and .output.annotations_count > 0) | .id' \
+  | while read -r ID; do
+    gh api "$REPO/check-runs/$ID/annotations?per_page=50" --jq '.[]
+      | "  \(.path):\(.start_line) \((.title // "") | split("\n")[0] | .[0:200])"' || true
+  done)
+if [[ -n "$SONAR_ISSUES" ]]; then echo "--- SonarCloud issues (to be fixed, even if the check succeeded):"; echo "$SONAR_ISSUES"; fi
+
 # review comments that nobody answered yet
 COMMENTS=$(gh api "$REPO/pulls/$PR/comments?per_page=100" --jq '
   ([.[].in_reply_to_id] | map(select(. != null))) as $answered

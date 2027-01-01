@@ -72,7 +72,7 @@ async function removeLegacyPasswords({ userCollection, auth0UserIds, apply }) {
 async function main() {
   const args = process.argv.slice(2);
   const apply = args.includes('--apply');
-  const [filePath] = args.filter((arg) => arg !== '--apply');
+  const filePath = args.find((arg) => arg !== '--apply');
   if (!filePath)
     throw new Error(
       'usage: remove-legacy-passwords.js <export file> [--apply]',

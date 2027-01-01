@@ -148,7 +148,7 @@ exports.insert = async function (p, cb) {
     if (
       lastC &&
       lastC.uId == comment.uId &&
-      new Date() - lastC._id.getTimestamp() < MIN_COMMENT_DELAY
+      Date.now() - lastC._id.getTimestamp() < MIN_COMMENT_DELAY
     )
       cb({ error: TOO_QUICK_ERROR });
     // actual insert

@@ -34,12 +34,12 @@ type BandcampTrack = {
 
 const openwhydBkPageDetectors: PageDetector[] = [
   function detectYouTubePageTrack(window) {
-    if (/ - YouTube$/.test(window.document.title) === false) return null;
+    if (window.document.title.endsWith(' - YouTube') === false) return null;
     const videoElement =
       window.document.getElementsByTagName('ytd-watch-flexy')[0];
     if (!videoElement) return null;
     const videoId = videoElement.getAttribute('video-id');
-    if (!videoId || window.location.href.indexOf(videoId) == -1) return null;
+    if (!videoId || !window.location.href.includes(videoId)) return null;
     return [
       {
         id: videoId,
@@ -81,7 +81,7 @@ const openwhydBkPageDetectors: PageDetector[] = [
       ' - Royalty Free Music - Jamendo',
     ];
     for (let i = 0; i < titleParts.length; ++i)
-      if (title.indexOf(titleParts[i]) > -1)
+      if (title.includes(titleParts[i]))
         return [
           {
             src: window.location.href,
@@ -117,7 +117,7 @@ const openwhydBkPageDetectors: PageDetector[] = [
       window.document.querySelector('meta[property="og:url"]');
     if (!bandcampPageUrlEl) return [];
     let bandcampPageUrl = bandcampPageUrlEl.getAttribute('content');
-    if (bandcampPageUrl.indexOf('bandcamp.com/track/') != -1)
+    if (bandcampPageUrl.includes('bandcamp.com/track/'))
       toDetect.push({ src: bandcampPageUrl });
     else {
       const pathPos = bandcampPageUrl.indexOf('/', 10);

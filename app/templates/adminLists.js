@@ -179,7 +179,7 @@ exports.AdminLists = function () {
         '► <a href="/">home</a>',
         '► <a href="?' +
           uiSnippets.htmlEntities(params.refreshQuery || '') +
-          new Date().getTime() +
+          Date.now() +
           '">REFRESH</a>',
         lists.join('\n'),
         '<script>',

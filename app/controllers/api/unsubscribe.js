@@ -34,7 +34,7 @@ const getNextFreq = (function () {
 
 const EM_TYPES = [];
 for (const i in userModel.DEFAULT_PREF)
-  if (i.indexOf('em') == 0) EM_TYPES.push(i);
+  if (i.startsWith('em')) EM_TYPES.push(i);
 
 function setNotifFreq(user, freq, cb) {
   const pref = {};

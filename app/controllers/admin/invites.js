@@ -118,7 +118,7 @@ async function renderTemplate(requests, invites) {
     '► <a href="/">home</a>',
     //	'► this page was generated on '+(new Date()),
     '► <a href="?' +
-      new Date().getTime() +
+      Date.now() +
       '">REFRESH</a> (please use this link instead of browser\'s refresh)',
     '<p>Invite by email: ',
     '<form method="post">',

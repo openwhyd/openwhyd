@@ -5,7 +5,7 @@
  */
 
 const config = require('../models/config.js');
-const runsLocally = config.urlPrefix.indexOf('localhost') != -1;
+const runsLocally = config.urlPrefix.includes('localhost');
 
 const STATIC_FILES = {
   '/favicon.ico': '/images/favicon' + (runsLocally ? '_orange' : '') + '.ico',

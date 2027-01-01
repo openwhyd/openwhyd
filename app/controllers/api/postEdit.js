@@ -114,7 +114,7 @@ function makeAddDlg(reqParams, playlists, user, cb) {
       if (posts && posts.length && posts[0])
         p.trackPresenceMsg =
           'You already added this track, ' +
-          snip.renderTimestamp(new Date() - posts[0]._id.getTimestamp()) +
+          snip.renderTimestamp(Date.now() - posts[0]._id.getTimestamp()) +
           ' ago.';
       cb(null, p);
     },

@@ -16,7 +16,7 @@ async function processUser(u) {
   let freq = 0;
   const cleanPref = {}; // daily (by default)
   for (const i in u.pref)
-    if (i.indexOf('em') == 0 && u.pref[i] > 0) {
+    if (i.startsWith('em') && u.pref[i] > 0) {
       freq = u.pref[i];
       cleanPref[i] = u.pref[i];
     }

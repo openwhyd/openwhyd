@@ -226,9 +226,9 @@ const fieldSetters = {
       return cb({ error: COVER_IMAGE_UPDATE_FAILED });
     userModel.fetchByUid(p._id, async function (user) {
       const oldImageToDelete =
-        user.cvrImg && user.cvrImg.indexOf('blank') == -1 ? user.cvrImg : null;
+        user.cvrImg && !user.cvrImg.includes('blank') ? user.cvrImg : null;
       let newFilename = null; // null => remove cvrImg attribute
-      if (p.cvrImg.indexOf('blank') == -1) {
+      if (!p.cvrImg.includes('blank')) {
         try {
           newFilename = await moveUploadedImage(
             p.cvrImg,

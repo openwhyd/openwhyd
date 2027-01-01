@@ -303,7 +303,7 @@ function onNewPost(whydPost) {
     console.trace('error');
   }
 
-  if (window.location.href.indexOf('/playlist/create') != -1 && p.pl)
+  if (window.location.href.includes('/playlist/create') && p.pl)
     goToPage(window.location.href.replace('/create', '/' + p.pl.id), p.pl.name);
   else loadTop();
 }
@@ -632,7 +632,7 @@ const fetchNotifs = function () {
 
 const renderNotif = function (notif) {
   let content, href;
-  if (notif.pId.indexOf('/reposts') > -1) {
+  if (notif.pId.includes('/reposts')) {
     href = '/c/' + notif.pId.replace('/reposts', '');
     content =
       '<span>' +
@@ -641,7 +641,7 @@ const renderNotif = function (notif) {
       '</span> reposted your track <span>' +
       encodeHtmlEntities(notif.track.name) +
       '</span>';
-  } else if (notif.pId.indexOf('/loves') > -1) {
+  } else if (notif.pId.includes('/loves')) {
     href = '/c/' + notif.pId.replace('/loves', '');
     content =
       '<span>' +
@@ -815,7 +815,7 @@ window.makeUrl = function (getParamsObj) {
     ? window.getCurrentUrl()
     : window.location.href;
   wlh = wlh.split('#')[0];
-  const hasParams = wlh.indexOf('?') > -1;
+  const hasParams = wlh.includes('?');
   /*
   if (hasParams && wlh.indexOf("#") > -1 && wlh.indexOf("_suid") > -1) { // finds canonical url from ajax/hash-based urls (e.g. in IE9)
     wlh = wlh.substr(0, wlh.indexOf("/", 10)) + "/" + wlh.split("#").pop().split("?")[0];
@@ -994,8 +994,7 @@ $(document).ready(function () {
                   typeof resultsHtml === 'string' &&
                   resultsHtml) ||
                 '';
-              const foundTracks =
-                resultsHtml.indexOf('<div>Tracks</div>') != -1;
+              const foundTracks = resultsHtml.includes('<div>Tracks</div>');
               display(resultsHtml, !foundTracks); // stop the searching animation only if tracks were found
               if (!foundTracks) {
                 const externalTracks = [];
@@ -1062,7 +1061,7 @@ $(document).ready(function () {
       const $this = $(obj);
       const url = $this.attr('href') || '';
       const isInternalLink =
-        url.substring(0, rootUrl.length) === rootUrl || url.indexOf(':') === -1;
+        url.substring(0, rootUrl.length) === rootUrl || !url.includes(':');
 
       // Ignore or Keep
       return isInternalLink;
@@ -1214,7 +1213,7 @@ $(document).ready(function () {
           let anonCounter = 0;
           $('link').each(function () {
             const src = $(this).attr('href');
-            if (src.indexOf('static.olark.com/css') == -1)
+            if (!src.includes('static.olark.com/css'))
               currentLinks[src || anonCounter++] = $(this);
           });
           $dataHead.find('link').each(function () {
@@ -1244,7 +1243,7 @@ $(document).ready(function () {
             window.whydPlayer.refresh();
             // hide search results and query (when not on search results page)
             $('#searchResults').hide();
-            if (window.quickSearch && url.indexOf('search?q=') == -1)
+            if (window.quickSearch && !url.includes('search?q='))
               window.quickSearch.clear(); //$("#q").val("");
             // final page init
             initWhydTooltips('#contentPane *[title]');

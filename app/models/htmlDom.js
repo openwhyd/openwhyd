@@ -45,7 +45,7 @@ exports.parseDom = function (dom) {
     const nodeHasClass = (function (className) {
       return function (node) {
         const classNames = (node.attribs || {}).class;
-        return classNames && (' ' + classNames + ' ').indexOf(className) > -1;
+        return classNames && (' ' + classNames + ' ').includes(className);
       };
     })(' ' + className + ' ');
     let results = [];

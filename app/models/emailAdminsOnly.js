@@ -16,8 +16,9 @@ exports.email = function (
   userName,
   callback,
 ) {
-  const isAdmin =
-    emailAddr.indexOf(process.env.WHYD_ADMIN_EMAIL.split('@')[0]) > -1;
+  const isAdmin = emailAddr.includes(
+    process.env.WHYD_ADMIN_EMAIL.split('@')[0],
+  );
 
   console.log('email address is admin? ', isAdmin);
 
