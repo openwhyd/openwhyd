@@ -266,12 +266,20 @@ function notifyMentionedUsers(post, cb) {
   }
 }
 
+/**
+ * The eId of audio files and streams includes their URL => don't log its parameters, which may contain credentials.
+ * @param {unknown} eId
+ */
+function getLoggableEid(eId) {
+  return String(eId).split(/[?#]/)[0];
+}
+
 exports.savePost = function (postObj, handler) {
   const pId = postObj._id;
   async function whenDone(error, result) {
     if (error || !result) {
       logError(
-        `[post] savePost, uId: ${postObj.uId}, eId: ${postObj.eId}`,
+        `[post] savePost, uId: ${postObj.uId}, eId: ${getLoggableEid(postObj.eId)}`,
         error,
       );
       handler();
@@ -282,7 +290,7 @@ exports.savePost = function (postObj, handler) {
         // JSON escapes line breaks, as legacy endpoints don't validate eId
         JSON.stringify({
           uId: postObj.uId,
-          eId: postObj.eId,
+          eId: getLoggableEid(postObj.eId),
           pId: result._id,
         }),
       );

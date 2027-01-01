@@ -32,7 +32,7 @@ describe('post model', () => {
     process.on('unhandledRejection', onRejection);
     try {
       postModel.savePost(
-        { uId: 'user1', eId: '/yt/abc', name: 'dummy' },
+        { uId: 'user1', eId: '/yt/abc?token=secret', name: 'dummy' },
         (...args) => calls.push(args),
       );
       await new Promise((resolve) => setTimeout(resolve, 20));
@@ -52,7 +52,11 @@ describe('post model', () => {
   for (const action of ['insert', 'update']) {
     it(`only logs identifiers when savePost() succeeds to ${action} a post`, async () => {
       const pId = '507f1f77bcf86cd799439011';
-      const post = { uId: 'user1', eId: '/yt/abc\nd', text: 'private note' };
+      const post = {
+        uId: 'user1',
+        eId: '/fi/https://a.b/c\nd.mp3?token=secret',
+        text: 'private note',
+      };
       mongodb.collections['post'] = /** @type {any} */ ({
         insertOne: async () => ({ insertedId: pId }),
         updateOne: async () => ({}),
@@ -80,7 +84,7 @@ describe('post model', () => {
         notifModel.post = originals.notifPost;
       }
       assert.deepEqual(logs, [
-        String.raw`[post] savePost {"uId":"user1","eId":"/yt/abc\nd","pId":"${pId}"}`,
+        String.raw`[post] savePost {"uId":"user1","eId":"/fi/https://a.b/c\nd.mp3","pId":"${pId}"}`,
       ]);
     });
   }
