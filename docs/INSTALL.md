@@ -192,6 +192,7 @@ If you want to test Deezer Connect, you will need your server to be reachable th
 - `AUTH0_CLIENT_ID` (optional, to be set if you want to use Auth0 as identity provider, instead of storing password hashes in our database)
 - `AUTH0_CLIENT_SECRET` (optional, to be set if you want to use Auth0 as identity provider, instead of storing password hashes in our database)
 - `AUTH0_SECRET` (optional, to be set if you want to use Auth0 as identity provider, instead of storing password hashes in our database)
+- `TV_REMOTE_KEY` (optional, to be set if you want to start playlists on a TV from a distance, cf [tv-remote.md](./tv-remote.md))
 
 ### Auth0 setup
 
