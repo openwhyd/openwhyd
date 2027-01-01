@@ -1,7 +1,7 @@
-const assert = require('assert');
-const fs = require('fs');
-const path = require('path');
-const vm = require('vm');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
 
 const VIDEO_ID = 'abcdefghijk';
 const SCRIPT_PATH = path.join(
