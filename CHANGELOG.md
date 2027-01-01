@@ -1,3 +1,10 @@
+## [1.70.4](https://github.com/openwhyd/openwhyd/compare/v1.70.3...v1.70.4) (2027-01-01)
+
+
+### Bug Fixes
+
+* **api-v2:** validate the fields of postTrack, and always respond after inserting a comment ([#1047](https://github.com/openwhyd/openwhyd/issues/1047)) ([7ac7261](https://github.com/openwhyd/openwhyd/commit/7ac7261b193b96aa347785379f2fd39490007cc4))
+
 ## [1.70.3](https://github.com/openwhyd/openwhyd/compare/v1.70.2...v1.70.3) (2027-01-01)
 
 ## [1.70.2](https://github.com/openwhyd/openwhyd/compare/v1.70.1...v1.70.2) (2027-01-01)
