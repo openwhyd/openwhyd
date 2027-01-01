@@ -25,7 +25,7 @@ if (!process.env.DISABLE_DATADOG) {
   });
 }
 
-const util = require('util');
+const util = require('node:util');
 
 const openwhydVersion = require('./package.json').version;
 

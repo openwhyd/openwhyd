@@ -1,8 +1,8 @@
 // @ts-check
 
-const http = require('http');
-const fs = require('fs');
-const child_process = require('child_process');
+const http = require('node:http');
+const fs = require('node:fs');
+const child_process = require('node:child_process');
 const { findCommand } = require('./findCommand');
 
 let USE_GRAPHICS_MAGICK = true; // previously process.env.WHYD_USE_GRAPHICS_MAGICK

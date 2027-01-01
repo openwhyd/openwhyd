@@ -1,10 +1,10 @@
 // @ts-check
 // $ npx mocha test/functional/legacy-auth-routes.tests.js
 
-const assert = require('assert');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 
 const PROJECT_DIR = path.resolve(__dirname, '../..');
 

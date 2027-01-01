@@ -1,6 +1,6 @@
 // $ npx mocha test/unit/username-change-tests.js
 
-const assert = require('assert');
+const assert = require('node:assert');
 
 process.appParams = process.appParams || { paths: {} };
 

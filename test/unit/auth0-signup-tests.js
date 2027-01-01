@@ -1,6 +1,6 @@
 // $ npx mocha test/unit/auth0-signup-tests.js
 
-const assert = require('assert');
+const assert = require('node:assert');
 
 process.appParams = process.appParams || { paths: {} };
 process.appParams.genuineSignupSecret ??= 'dummy';

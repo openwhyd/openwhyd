@@ -1,6 +1,6 @@
 //@ts-check
 
-const assert = require('assert');
+const assert = require('node:assert');
 const notifModel = require('../../app/models/notif.js');
 const postModel = require('../../app/models/post.js');
 

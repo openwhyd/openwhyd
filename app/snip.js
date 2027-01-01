@@ -3,11 +3,11 @@
 // common utilities / helpers
 // tests: test/unit/snip-tests.js
 
-const fs = require('fs');
-const urlModule = require('url');
-const http = require('http');
-const https = require('https');
-const querystring = require('querystring');
+const fs = require('node:fs');
+const urlModule = require('node:url');
+const http = require('node:http');
+const https = require('node:https');
+const querystring = require('node:querystring');
 
 const firstWeek = new Date('Monday January 3, 2011 08:00'); // week #1 = 1st of january 2010
 

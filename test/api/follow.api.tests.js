@@ -1,7 +1,7 @@
 //@ts-check
 
-const querystring = require('querystring');
-const assert = require('assert');
+const querystring = require('node:querystring');
+const assert = require('node:assert');
 
 const { DUMMY_USER, ADMIN_USER } = require('../fixtures.js');
 const api = require('../api-client.js');

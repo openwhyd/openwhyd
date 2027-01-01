@@ -1,6 +1,6 @@
 // @ts-check
 
-const util = require('util');
+const util = require('node:util');
 const mongodb = require('mongodb');
 const { fetchWithJar, cookieJar } = require('./native-fetch');
 const { loadEnvVars } = require('./fixtures');

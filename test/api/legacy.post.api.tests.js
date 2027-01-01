@@ -1,8 +1,8 @@
-const assert = require('assert');
+const assert = require('node:assert');
 
 const { DUMMY_USER, ADMIN_USER } = require('../fixtures.js');
 const api = require('../api-client.js');
-const util = require('util');
+const util = require('node:util');
 const { START_WITH_ENV_FILE } = process.env;
 const { OpenwhydTestEnv } = require('../OpenwhydTestEnv.js');
 

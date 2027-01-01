@@ -1,6 +1,6 @@
 // @ts-check
 
-const assert = require('assert');
+const assert = require('node:assert');
 const { Ajv } = require('ajv');
 const {
   auth,

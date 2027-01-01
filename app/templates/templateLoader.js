@@ -4,7 +4,7 @@
  * @author adrienjoly, whyd
  */
 
-const fs = require('fs');
+const fs = require('node:fs');
 const hogan = require('hogan.js');
 
 const templateCache = {};

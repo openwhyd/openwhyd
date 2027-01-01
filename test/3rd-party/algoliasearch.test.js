@@ -1,8 +1,8 @@
 // Usage:
 // $ ALGOLIA_APP_ID="XXXXX" ALGOLIA_API_KEY="YYYYY" npx jest test/3rd-party/algoliasearch.test.js
 
-const { randomUUID } = require('crypto');
-const util = require('util');
+const { randomUUID } = require('node:crypto');
+const util = require('node:util');
 const algoliasearch = require('algoliasearch');
 
 const CLEANUP_TIMEOUT = 45 * 1000; // override jest timeout, to leave algolia enough time to apply requested changes

@@ -1,7 +1,7 @@
 //@ts-check
 
-const fs = require('fs');
-const childProcess = require('child_process');
+const fs = require('node:fs');
+const childProcess = require('node:child_process');
 
 const readFile = (file) => fs.promises.readFile(file, 'utf-8');
 

@@ -1,7 +1,7 @@
 // Run with: $ npm run test:approval:posting
 
 const approvals = require('approvals').mocha();
-const util = require('util');
+const util = require('node:util');
 const { fetchText } = require('../../native-fetch');
 const {
   makeJSONScrubber,

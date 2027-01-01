@@ -1,7 +1,7 @@
 // $ npx mocha test/unit/validatePostTrackRequest-tests.js
 
 const { validatePostTrackRequest } = require('../../app/api-v2/OpenwhydApiV2');
-const assert = require('assert');
+const assert = require('node:assert');
 
 const validRequest =
   /** @type {import('../../app/domain/api/Features').PostTrackRequest} */ ({

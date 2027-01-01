@@ -23,7 +23,7 @@ const {
 const { exportUserData } = require('../features/exportUserData.js');
 const { ImageStorage } = require('../infrastructure/ImageStorage.js');
 
-const crypto = require('crypto');
+const crypto = require('node:crypto');
 const util = require('node:util');
 
 const USERNAME_REGEX = /^[a-z0-9]+[a-z0-9_\-.]+[a-z0-9]+$/i;

@@ -1,6 +1,6 @@
 // $ npx mocha test/unit/safeApiErrors-tests.js
 
-const assert = require('assert');
+const assert = require('node:assert');
 const {
   sanitizeApiResponse,
   GENERIC_ERROR,

@@ -4,7 +4,7 @@
  * @deprecated because this code has not been used for years
  **/
 
-const http = require('http');
+const http = require('node:http');
 
 const host = process.env['SOLR_HOST'] || 'localhost';
 const port = process.env['SOLR_PORT'] || 8983;

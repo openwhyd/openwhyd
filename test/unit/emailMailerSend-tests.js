@@ -1,6 +1,6 @@
 // $ npx mocha test/unit/emailMailerSend-tests.js
 
-const assert = require('assert');
+const assert = require('node:assert');
 
 describe('emailMailerSend', function () {
   const envBackup = { ...process.env };

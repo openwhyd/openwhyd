@@ -1,6 +1,6 @@
 // @ts-check
 
-const childProcess = require('child_process');
+const childProcess = require('node:child_process');
 const { fetchWithJar } = require('./native-fetch');
 const { loadEnvVars, resetTestDb } = require('./fixtures');
 const {

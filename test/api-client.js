@@ -1,5 +1,5 @@
-const util = require('util');
-const assert = require('assert');
+const util = require('node:util');
+const assert = require('node:assert');
 const { fetchWithJar, cookieJar } = require('./native-fetch');
 
 const URL_PREFIX = 'http://localhost:8080';

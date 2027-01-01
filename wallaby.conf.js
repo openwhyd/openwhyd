@@ -4,7 +4,7 @@ module.exports = function (/*wallaby*/) {
   return {
     env: {
       type: 'node', // see https://wallabyjs.com/docs/integration/node.html
-      runner: `${require('os').homedir()}/.nvm/versions/node/${require('fs')
+      runner: `${require('node:os').homedir()}/.nvm/versions/node/${require('node:fs')
         .readFileSync('./.nvmrc')
         .toString()
         .trim()}/bin/node`,

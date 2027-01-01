@@ -1,6 +1,6 @@
 // $ npx mocha test/unit/snip-tests.js
 
-const assert = require('assert');
+const assert = require('node:assert');
 
 describe('snip.js', function () {
   const snip = require('../../app/snip.js');
