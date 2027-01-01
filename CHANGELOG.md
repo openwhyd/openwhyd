@@ -1,3 +1,10 @@
+## [1.70.9](https://github.com/openwhyd/openwhyd/compare/v1.70.8...v1.70.9) (2027-01-01)
+
+
+### Bug Fixes
+
+* **logs:** don't log the content of posted tracks ([#1055](https://github.com/openwhyd/openwhyd/issues/1055)) ([9b483c6](https://github.com/openwhyd/openwhyd/commit/9b483c6832c14a1338dc41d2a5f4d125e1cf3080))
+
 ## [1.70.8](https://github.com/openwhyd/openwhyd/compare/v1.70.7...v1.70.8) (2027-01-01)
 
 
