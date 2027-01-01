@@ -1,6 +1,6 @@
 // @ts-check
 
-const assert = require('assert');
+const assert = require('node:assert');
 
 const mongodb = require('../../app/models/mongodb.js');
 const commentModel = require('../../app/models/comment.js');
@@ -15,7 +15,7 @@ describe('comment model', () => {
     insertCount = 0;
     Object.assign(mongodb.collections, {
       user: { findOne: async () => ({ name: 'test user' }) },
-      post: { findOne: async () => null }, // => no notifications
+      post: { findOne: async () => null }, // post not found => no notifications
       comment: {
         findOne: async () => null,
         insertOne: async () => {
@@ -41,6 +41,19 @@ describe('comment model', () => {
   it('accepts comments of 5000 characters, including emojis', async () => {
     await insert('🎵'.repeat(5000));
     assert.equal(insertCount, 1);
+  });
+
+  it('does not throw when notifying about a post that does not exist', async () => {
+    const rejections = [];
+    const onRejection = (err) => rejections.push(err);
+    process.on('unhandledRejection', onRejection);
+    try {
+      await insert('hello');
+      await new Promise((resolve) => setTimeout(resolve, 20)); // let notifyUsers() run in the background
+    } finally {
+      process.off('unhandledRejection', onRejection);
+    }
+    assert.deepEqual(rejections, []);
   });
 
   it('rejects comments of more than 5000 characters', async () => {

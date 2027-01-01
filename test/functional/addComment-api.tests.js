@@ -30,6 +30,7 @@ describe('addComment API', () => {
   const originalGetByUserId = userCollection.getByUserId;
   const originalFetchPostById = postModel.fetchPostById;
   const originalInsert = commentModel.insert;
+  const originalDisableRateLimit = process.env.DISABLE_RATE_LIMIT;
 
   let issuer;
   let server;
@@ -69,6 +70,7 @@ describe('addComment API', () => {
   });
 
   beforeEach(() => {
+    delete process.env.DISABLE_RATE_LIMIT;
     lookupCount = 0;
     postLookupCount = 0;
     insertCount = 0;
@@ -108,6 +110,9 @@ describe('addComment API', () => {
     userCollection.getByUserId = originalGetByUserId;
     postModel.fetchPostById = originalFetchPostById;
     commentModel.insert = originalInsert;
+    if (originalDisableRateLimit === undefined)
+      delete process.env.DISABLE_RATE_LIMIT;
+    else process.env.DISABLE_RATE_LIMIT = originalDisableRateLimit;
   });
 
   function makeToken(claims) {
@@ -264,6 +269,18 @@ describe('addComment API', () => {
     await authenticatedRequest()
       .send({ pId: postId, text: 'Hello!' })
       .expect(200);
+  });
+
+  it('does not limit the rate of requests if DISABLE_RATE_LIMIT is true', async () => {
+    process.env.DISABLE_RATE_LIMIT = 'true';
+
+    for (let i = 0; i < 7; i++) {
+      await authenticatedRequest()
+        .send({ pId: postId, text: 'Hello!' })
+        .expect(200);
+    }
+
+    assert.equal(insertCount, 7);
   });
 
   it('returns 429 when the comment model rejects a comment posted too quickly', async () => {

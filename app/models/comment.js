@@ -67,8 +67,8 @@ exports.fetch = async function (q, p, cb) {
 };
 
 function notifyUsers(comment) {
-  postModel.fetchPostById(comment.pId, function (post = {}) {
-    if (post.error || !post.uId) return;
+  postModel.fetchPostById(comment.pId, function (post) {
+    if (!post?.uId || post.error) return; // e.g. post not found
     const notifiedUidSet = {};
     const todo = [];
     // notif mentioned users

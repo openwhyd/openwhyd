@@ -171,6 +171,7 @@ exports.injectOpenwhydAPIV2 = (app, authParams, features) => {
     const addCommentRateLimiter = rateLimit({
       windowMs: 60 * 1000, // 1 minute
       limit: 6, // Limit each user to 6 requests per `window`
+      skip: () => process.env.DISABLE_RATE_LIMIT === 'true', // cf app/lib/rate-limiting.js
       keyGenerator: (_, response) => response.locals.userId,
       handler: (_request, _response, next) =>
         next(
