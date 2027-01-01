@@ -73,7 +73,6 @@ async function postTrack(user, postTrackRequest) {
     text: postTrackRequest.description,
     ...(pl ? { pl } : {}),
   };
-  console.log(`/api/v2/postTrack doc:`, JSON.stringify(postDocument));
 
   // store the post in DB + search index
   const posted = await new Promise((resolve, reject) =>

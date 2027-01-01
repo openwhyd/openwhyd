@@ -276,8 +276,16 @@ exports.savePost = function (postObj, handler) {
       );
       handler();
     } else {
-      console.log('savePost::whenDone', { result });
       if (Array.isArray(result)) result = result[0];
+      console.log(
+        '[post] savePost',
+        // JSON escapes line breaks, as legacy endpoints don't validate eId
+        JSON.stringify({
+          uId: postObj.uId,
+          eId: postObj.eId,
+          pId: result._id,
+        }),
+      );
       const post = await mongodb.collections['post'].findOne({
         _id: ObjectId('' + result._id),
       });

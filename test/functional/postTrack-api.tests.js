@@ -3,6 +3,7 @@
 // $ npx mocha test/functional/postTrack-api.tests.js --exit
 
 const assert = require('node:assert');
+const { format } = require('node:util');
 
 const {
   setupApiV2,
@@ -54,6 +55,25 @@ describe('postTrack API', () => {
     assert.equal(savedPosts[0].eId, '/yt/0Py06HxGqdk');
     assert.equal(savedPosts[0].name, 'Open Your Mind');
     assert.equal(savedPosts[0].pl, undefined);
+  });
+
+  it('does not log the content of the track', async () => {
+    /** @type {string[]} */
+    const logs = [];
+    api.stub(console, 'log', (/** @type {any[]} */ ...args) =>
+      logs.push(format(...args)),
+    );
+
+    await postTrackRequest({
+      ...validBody,
+      description: 'my private note',
+    }).expect(200);
+
+    const allLogs = logs.join('\n');
+    assert.ok(allLogs.includes(api.user.id));
+    assert.ok(allLogs.includes('/yt/0Py06HxGqdk'));
+    assert.ok(!allLogs.includes(validBody.title));
+    assert.ok(!allLogs.includes('my private note'));
   });
 
   it('posts track to an existing user playlist when toPlaylistId is valid', async () => {
