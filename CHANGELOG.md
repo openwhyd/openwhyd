@@ -1,3 +1,10 @@
+## [1.70.1](https://github.com/openwhyd/openwhyd/compare/v1.70.0...v1.70.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **api-v2:** limit the rate and length of comments ([#1043](https://github.com/openwhyd/openwhyd/issues/1043)) ([c1a3840](https://github.com/openwhyd/openwhyd/commit/c1a38405ef87b4423acbdcca09e3231c59249dee))
+
 # [1.70.0](https://github.com/openwhyd/openwhyd/compare/v1.69.0...v1.70.0) (2027-01-01)
 
 
