@@ -567,14 +567,17 @@ function WhydPlayer() {
     };
     window.BandcampPatchedPlayer.prototype = window.BandcampPlayer.prototype;
     window.BandcampPatchedPlayer.prototype.play = function (id) {
+      const requestedTrack = currentTrack;
+      const isObsolete = () => currentTrack !== requestedTrack; // e.g. if the user skipped this track
       $.ajax({
         type: 'GET',
         url: '/api/bandcampExtractor',
         data: { eId: `/bc/${id}` },
         success: ({ streamURL, error } = {}) => {
+          if (isObsolete()) return;
           if (error) {
             console.warn('bandcampExtractor error response:', error);
-            this.clientCall('onError', self, {
+            this.clientCall('onError', this, {
               source: 'BandcampPatchedPlayer',
               error,
             });
@@ -583,8 +586,9 @@ function WhydPlayer() {
           }
         },
         error: (err, textStatus, errorThrown) => {
+          if (isObsolete()) return;
           console.error('bandcampExtractor error:', err);
-          this.clientCall('onError', self, {
+          this.clientCall('onError', this, {
             source: 'BandcampPatchedPlayer',
             error: 'message' in err ? err.message : errorThrown || textStatus,
           });
