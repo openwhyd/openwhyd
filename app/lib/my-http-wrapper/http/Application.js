@@ -6,6 +6,8 @@ const express = require('express');
 const formidable = require('formidable');
 const qset = require('q-set'); // instead of body-parser, for form fields with brackets
 const sessionTracker = require('../../../controllers/admin/session.js');
+const { logError } = require('../../log-error.js');
+const { GENERIC_ERROR } = require('../../../controllers/api/safeApiErrors.js');
 const {
   globalRateLimiter,
   apiRateLimiter,
@@ -245,10 +247,15 @@ function attachLegacyRoute({
   if (rateLimiter) {
     middlewares.push(rateLimiter);
   }
-  middlewares.push(function endpointHandler(req, res) {
+  middlewares.push(async function endpointHandler(req, res) {
     req.mergedParams = { ...req.params, ...req.query };
 
-    return controllerFile.controller(req, req.mergedParams, res, features);
+    try {
+      await controllerFile.controller(req, req.mergedParams, res, features);
+    } catch (err) {
+      logError(`[http] ${req.method} ${req.path}`, err);
+      if (!res.headersSent) res.status(500).json({ error: GENERIC_ERROR });
+    }
   });
 
   expressApp[method](path, ...middlewares);

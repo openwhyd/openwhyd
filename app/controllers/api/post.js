@@ -11,6 +11,7 @@ const userModel = require('../../models/user.js');
 const notifModel = require('../../models/notif.js');
 const followModel = require('../../models/follow.js');
 const commentModel = require('../../models/comment.js');
+const { GENERIC_ERROR } = require('./safeApiErrors.js');
 const analytics = require('../../models/analytics.js');
 const lastFm = require('./lastFm.js').lastFm;
 
@@ -157,6 +158,13 @@ exports.actions = {
       callback?.({ error: 'invalid parameter: eId or pId' });
       return;
     }
+    for (const param of ['_id', 'pId']) {
+      const id = httpRequestParams[param];
+      if (id && !mongodb.isObjectId(id)) {
+        callback?.({ error: `invalid parameter: ${param}` });
+        return;
+      }
+    }
 
     const postRequest = {
       uId: httpRequestParams.uId,
@@ -186,6 +194,13 @@ exports.actions = {
           const existingPost = await new Promise((resolve) =>
             postModel.fetchPostById(httpRequestParams._id, resolve),
           );
+          if (!existingPost) {
+            // fetchPostById() logs database errors, and then returns undefined instead of null
+            callback({
+              error: existingPost === null ? 'post not found' : GENERIC_ERROR,
+            });
+            return;
+          }
           if (existingPost.uId !== postRequest.uId) {
             callback({ error: "updating another user's post is not allowed" });
             return;
@@ -229,7 +244,7 @@ exports.actions = {
       };
     }
 
-    actualInsert();
+    await actualInsert();
   },
   delete: function (p, callback) {
     if (!p._id || !mongodb.isObjectId(p._id)) {
@@ -369,7 +384,7 @@ exports.handleRequest = async function (
   if (!user || !user.id) return response.badRequest();
 
   if (reqParams.action && exports.actions[reqParams.action])
-    exports.actions[reqParams.action](
+    await exports.actions[reqParams.action](
       reqParams,
       resultHandler,
       request,
@@ -388,7 +403,7 @@ exports.controller = async function (request, getParams, response, features) {
   //if (request.method.toLowerCase() === 'post')
   for (const i in request.body) params[i] = request.body[i];
 
-  exports.handleRequest(request, params, response, features);
+  await exports.handleRequest(request, params, response, features);
 };
 
 function hasAValidPlaylistId(id) {

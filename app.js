@@ -162,6 +162,8 @@ function getLegacySessionMiddleware() {
 }
 
 function start() {
+  require('./app/lib/unhandled-rejections.js').logUnhandledRejections();
+
   if (process.env['WHYD_SESSION_SECRET'] === undefined)
     throw new Error(`missing env var: WHYD_SESSION_SECRET`);
 
