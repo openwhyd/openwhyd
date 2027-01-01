@@ -50,7 +50,8 @@ const PLAYERS = {
           ? (url.match(/url=([^&]*)/) || []).pop()
           : null) ||
         (
-          url.match(/https?:\/\/(?:www\.)?soundcloud\.com\/([\w-_/]+)/) || []
+          url.match(/https?:\/\/(?:www\.|m\.)?soundcloud\.com\/([\w-_/]+)/) ||
+          []
         ).pop()
       );
     },
@@ -61,7 +62,7 @@ const PLAYERS = {
     extractId: function (url) {
       return (
         url.match(
-          /https?:\/\/(?:www\.)?dailymotion.com(?:\/embed)?\/video\/([\w-]+)/,
+          /https?:\/\/(?:(?:www\.)?dailymotion\.com(?:\/embed)?\/video|dai\.ly)\/([\w-]+)/,
         ) || []
       ).pop();
     },
@@ -152,7 +153,8 @@ exports.imgUrl = function (mid, freebaseThumbParams, _urlPrefix) {
     return 'https://i.ytimg.com/vi/' + mid.substr(4) + '/0.jpg';
   if (mid.startsWith('/dm/'))
     return 'https://www.dailymotion.com/thumbnail/video/' + mid.substr(4);
-  if (mid.startsWith('/sc/')) return '/images/cover-soundcloud.jpg';
+  if (mid.startsWith('/sc/')) return urlPrefix + '/images/cover-soundcloud.jpg';
+  if (mid.startsWith('/vi/')) return urlPrefix + '/images/cover-track.png'; // the URL of Vimeo thumbnails can't be inferred from the id
   if (mid == '/u/0') return urlPrefix + '/images/blank_user.gif';
   if (mid.startsWith('/u/'))
     return exports.userImg(mid /*.substr(3)*/, urlPrefix); //return "http://graph.facebook.com/v2.3/"+mid.substr(3)+"/picture";//?type=large";

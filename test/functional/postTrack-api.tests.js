@@ -9,7 +9,6 @@ const {
   itBehavesLikeAnApiV2Endpoint,
 } = require('./helpers/apiV2.js');
 const { UNEXPECTED_ERROR } = require('../../app/api-v2/errors.js');
-const config = require('../../app/models/config.js');
 const postModel = require('../../app/models/post.js');
 const postTrack = require('../../app/api-v2/endpoints/postTrack.js');
 
@@ -27,7 +26,6 @@ describe('postTrack API', () => {
 
   beforeEach(() => {
     savedPosts = [];
-    api.stub(config, 'translateUrlToEid', () => '/yt/0Py06HxGqdk');
     api.stub(postModel, 'savePost', (post, callback) => {
       savedPosts.push(post);
       callback({ _id: 'post123', ...post });
@@ -177,14 +175,63 @@ describe('postTrack API', () => {
     });
   }
 
-  it('returns 400 when the url is not supported', async () => {
-    api.stub(config, 'translateUrlToEid', () => undefined);
+  const acceptedUrls = {
+    'https://youtube.com/watch?v=0Py06HxGqdk': '/yt/0Py06HxGqdk',
+    'https://www.youtube.com/watch?list=abc&v=0Py06HxGqdk': '/yt/0Py06HxGqdk',
+    'https://youtu.be/0Py06HxGqdk?si=abc': '/yt/0Py06HxGqdk',
+    'https://soundcloud.com/some-artist/some_track':
+      '/sc/some-artist/some_track',
+    'https://soundcloud.com/artist/track/?si=abc&utm_source=x':
+      '/sc/artist/track',
+    'https://m.soundcloud.com/artist/track': '/sc/artist/track',
+    'https://soundcloud.com/artist/track?in=artist/sets/playlist':
+      '/sc/artist/track',
+    'https://soundcloud.com/artist/likes-you': '/sc/artist/likes-you',
+    'https://vimeo.com/46314116': '/vi/46314116',
+    'https://www.vimeo.com/46314116/?share=copy': '/vi/46314116',
+    'https://www.dailymotion.com/video/x8abcd1?playlist=x1': '/dm/x8abcd1',
+    'https://www.dailymotion.com/embed/video/x8abcd1': '/dm/x8abcd1',
+    'https://dai.ly/x8abcd1': '/dm/x8abcd1',
+  };
+  for (const [url, eId] of Object.entries(acceptedUrls)) {
+    it(`accepts ${url}`, async () => {
+      await postTrackRequest({ ...validBody, url }).expect(200);
 
-    const response = await postTrackRequest(validBody).expect(400);
+      assert.equal(savedPosts[0].eId, eId);
+    });
+  }
 
-    assert.match(response.body.error, /URL of a track from YouTube/);
-    assert.deepEqual(savedPosts, []);
-  });
+  const rejectedUrls = [
+    'dummy',
+    'https://soundcloud.com/artist',
+    'https://soundcloud.com/artist/',
+    'https://soundcloud.com/artist/tracks',
+    'https://soundcloud.com/artist/Sets/',
+    'https://soundcloud.com/artist/sets/playlist',
+    'https://soundcloud.com/artist/track/s-secret',
+    'https://on.soundcloud.com/abcd',
+    'https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/123',
+    'https://vimeo.com/some-user',
+    'https://www.dailymotion.com/playlist/x1',
+    'https://www.jamendo.com/track/123/title',
+    'https://www.deezer.com/track/123',
+    'https://open.spotify.com/track/123',
+    'https://artist.bandcamp.com/track/title',
+    'https://example.com/track.mp3',
+  ];
+  for (const url of rejectedUrls) {
+    it(`rejects ${url}`, async () => {
+      const response = await postTrackRequest({ ...validBody, url }).expect(
+        400,
+      );
+
+      assert.match(
+        response.body.error,
+        /^unsupported url: .* URL of a track from YouTube, SoundCloud, Vimeo, Dailymotion\./,
+      );
+      assert.deepEqual(savedPosts, []);
+    });
+  }
 
   it('returns 500 without details when the track cannot be saved', async () => {
     api.stub(postModel, 'savePost', (post, callback) => callback());

@@ -6,6 +6,40 @@ const { makeLoggedUnexpectedError } = require('../errors.js');
 const { ErrorWithStatusCode } = require('../../lib/ErrorWithStatusCode.js');
 
 /**
+ * Sources accepted by this endpoint => embed ids (eId) of their tracks.
+ * @type {Record<string, { name: string, trackEid: RegExp }>}
+ */
+const ACCEPTED_SOURCES = {
+  yt: { name: 'YouTube', trackEid: /^\/yt\/[\w-]+$/ },
+  sc: {
+    name: 'SoundCloud',
+    // <artist>/<track> only, like getEid() in public/js/playem-all.js => no artist pages (incl. their tabs) nor playlists
+    trackEid:
+      /^\/sc\/[\w-]+\/(?!(?:albums|comments|followers|following|likes|popular-tracks|reposts|sets|tracks)$)[\w-]+$/i,
+  },
+  vi: { name: 'Vimeo', trackEid: /^\/vi\/\d+$/ },
+  dm: { name: 'Dailymotion', trackEid: /^\/dm\/[\w-]+$/ },
+};
+
+/**
+ * @param {string} url
+ * @returns {string} embed id of the track
+ * @throws {ErrorWithStatusCode} if the url is not the one of a track from an accepted source
+ */
+function getTrackEidOrThrow(url) {
+  const eId = config.translateUrlToEid(url)?.replace(/\/$/, ''); // trailing slash
+  const source = ACCEPTED_SOURCES[eId?.split('/')[1]];
+  if (!source?.trackEid.test(eId)) {
+    const sourceNames = Object.values(ACCEPTED_SOURCES).map(({ name }) => name);
+    throw new ErrorWithStatusCode(
+      400,
+      `unsupported url: ${url}. Please provide the URL of a track from ${sourceNames.join(', ')}. Artist pages, playlists, short links from on.soundcloud.com and other platforms are not accepted by this endpoint.`,
+    );
+  }
+  return eId;
+}
+
+/**
  * Thumbnails are included in our pages (HTML attributes and CSS) => don't store arbitrary values.
  * @param {string} thumbnail
  * @returns {string} normalized URL
@@ -54,13 +88,7 @@ async function postTrack(user, postTrackRequest) {
     pl = { id: playlist.id, name: playlist.name };
   }
 
-  // extract the youtube video id from the URL
-  const eId = config.translateUrlToEid(postTrackRequest.url);
-  if (!eId || !eId.startsWith('/yt/'))
-    throw new ErrorWithStatusCode(
-      400,
-      `unsupported url: ${postTrackRequest.url}. Please provide the URL of a track from YouTube. Other platforms supported by Openwhyd are not accepted by this endpoint yet.`,
-    );
+  const eId = getTrackEidOrThrow(postTrackRequest.url);
   console.log(`/api/v2/postTrack, embed id: ${eId}`);
 
   // create document to be stored in DB
