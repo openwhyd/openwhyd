@@ -90,12 +90,12 @@
   // Each detector is called once per web page and returns a list of Query, DomElement and/or Track objects.
   const openwhydBkPageDetectors = [
     function detectYouTubePageTrack(window) {
-      if (window.document.title.endsWith(' - YouTube') === false) return null;
+      if (/ - YouTube$/.test(window.document.title) === false) return null;
       const videoElement =
         window.document.getElementsByTagName('ytd-watch-flexy')[0];
       if (!videoElement) return null;
       const videoId = videoElement.getAttribute('video-id');
-      if (!videoId || !window.location.href.includes(videoId)) return null;
+      if (!videoId || window.location.href.indexOf(videoId) == -1) return null;
       return [
         {
           id: videoId,
@@ -137,7 +137,7 @@
         ' - Royalty Free Music - Jamendo',
       ];
       for (let i = 0; i < titleParts.length; ++i)
-        if (title.includes(titleParts[i]))
+        if (title.indexOf(titleParts[i]) > -1)
           return [
             {
               src: window.location.href,
@@ -173,7 +173,7 @@
         window.document.querySelector('meta[property="og:url"]');
       if (!bandcampPageUrlEl) return [];
       let bandcampPageUrl = bandcampPageUrlEl.getAttribute('content');
-      if (bandcampPageUrl.includes('bandcamp.com/track/'))
+      if (bandcampPageUrl.indexOf('bandcamp.com/track/') != -1)
         toDetect.push({ src: bandcampPageUrl });
       else {
         const pathPos = bandcampPageUrl.indexOf('/', 10);
@@ -310,10 +310,7 @@
         // this class holds a collections of elements that potentially reference streamable tracks
         const set = {};
         function normalize(url) {
-          if (
-            typeof url === 'string' &&
-            !/^(javascript|data|vbscript):/i.test(url) // these can't be URLs of streamable tracks
-          ) {
+          if (typeof url === 'string' && !/^javascript:/.test(url)) {
             return url.split('#')[0];
           } else {
             return undefined;
@@ -571,7 +568,7 @@
         }
         function selectThumb(e) {
           const tpn = this.parentNode;
-          const selected = tpn.className.includes(' selected');
+          const selected = tpn.className.indexOf(' selected') > -1;
           tpn.className =
             tpn.className.replace(' selected', '') +
             (selected ? '' : ' selected');
@@ -626,7 +623,7 @@
       }
       // Start up
       const urlPrefix = findScriptHost(FILENAME) || 'https://openwhyd.org',
-        urlSuffix = '?' + Date.now();
+        urlSuffix = '?' + new Date().getTime();
       console.info('loading bookmarklet stylesheet...');
       include(urlPrefix + CSS_FILEPATH + urlSuffix);
       const extractors = {

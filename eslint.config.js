@@ -12,7 +12,6 @@ module.exports = tseslint.config(
     // Note: you can add files and globs to this list and to .prettierignore
     ignores: [
       '.*.js', // dot files, ignored by default with eslintrc
-      'misc/BrowserExt/**/bookmarklet.js', // copy of public/js/bookmarklet.js, cf `make chrome-extension`
       'public/**/*-min.js',
       'public/**/*.min.js',
       'public/**/*jquery*.js',
@@ -93,9 +92,18 @@ module.exports = tseslint.config(
     },
   },
   {
-    // Generated from public/js/bookmarklet*.ts: TypeScript transpiles object spreads into Object.assign()
-    files: ['public/js/bookmarklet.js'],
-    rules: { 'prefer-object-spread': 'off' },
+    // The bookmarklet is generated in two copies => SonarCloud considers any change as duplicated code.
+    // TODO: enable these rules after excluding these files from duplication detection.
+    files: [
+      'public/js/bookmarklet*.{js,ts}',
+      'misc/BrowserExt/**/bookmarklet.js',
+    ],
+    rules: {
+      'prefer-object-spread': 'off',
+      '@typescript-eslint/prefer-string-starts-ends-with': 'off',
+      'unicorn/prefer-date-now': 'off',
+      'unicorn/prefer-includes': 'off',
+    },
   },
   {
     // Prevent unhandled rejections in directories that don't have any floating promise yet.
