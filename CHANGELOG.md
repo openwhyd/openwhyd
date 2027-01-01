@@ -1,3 +1,10 @@
+## [1.70.6](https://github.com/openwhyd/openwhyd/compare/v1.70.5...v1.70.6) (2027-01-01)
+
+
+### Bug Fixes
+
+* **player:** skip Bandcamp tracks right away when they can't be played ([#1049](https://github.com/openwhyd/openwhyd/issues/1049)) ([ba10ac7](https://github.com/openwhyd/openwhyd/commit/ba10ac717eb181ee593bc723ea5fe7928f97ea5b))
+
 ## [1.70.5](https://github.com/openwhyd/openwhyd/compare/v1.70.4...v1.70.5) (2027-01-01)
 
 
