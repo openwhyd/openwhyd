@@ -26,6 +26,7 @@ Guidelines for AI agents (and humans) changing Openwhyd. See also [docs/CONTRIBU
 - API tests (`npm run test:api`) start their own server on port 8080, and `test/api-client.js` hardcodes that port. If the `openwhyd-web-1` container is running, test local changes by rebuilding it instead: `docker compose up --detach --build web`, then check that the container runs the new code (e.g. `docker exec openwhyd-web-1 grep -c <new identifier> /usr/src/app/<file>`), as a recreate can silently keep the old image.
 - Cypress: `CYPRESS_SKIP_APPLITOOLS_TESTS=true node_modules/.bin/cypress run --spec cypress/e2e/<spec>.ts` against the container. `public/` is baked into the image, so rebuild it after client changes. Delete `cypress/screenshots` and `cypress/videos` afterwards (they are not git-ignored).
 - The test db (`openwhyd_test`, mongo on port 27117) is reset by tests: don't keep data you care about there.
+- In Claude cloud sessions, Cypress (its download is blocked), MongoDB and the Docker daemon are not available: run unit tests and linters there, and rely on [CI](#ci) for the API and Cypress tests. Install dependencies with `CYPRESS_INSTALL_BINARY=0 npm ci`, to skip the blocked download (depending on Cypress' version, it can make `npm ci` fail).
 - For a regression test, run it once without the fix (e.g. `git stash push -- <files>`) to prove that it catches the bug.
 
 ## CI
