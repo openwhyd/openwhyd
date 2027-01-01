@@ -1,3 +1,10 @@
+## [1.70.7](https://github.com/openwhyd/openwhyd/compare/v1.70.6...v1.70.7) (2027-01-01)
+
+
+### Bug Fixes
+
+* **server:** don't stop the server when the rejection of a promise is not handled ([#1050](https://github.com/openwhyd/openwhyd/issues/1050)) ([6aad75c](https://github.com/openwhyd/openwhyd/commit/6aad75c76e71176277ac32f9295b77a668e40bdb))
+
 ## [1.70.6](https://github.com/openwhyd/openwhyd/compare/v1.70.5...v1.70.6) (2027-01-01)
 
 
