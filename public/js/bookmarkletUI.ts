@@ -214,7 +214,7 @@ if (typeof exports === 'undefined') {
 
       function selectThumb(e) {
         const tpn = this.parentNode;
-        const selected = tpn.className.indexOf(' selected') > -1;
+        const selected = tpn.className.includes(' selected');
         tpn.className =
           tpn.className.replace(' selected', '') +
           (selected ? '' : ' selected');
@@ -277,7 +277,7 @@ if (typeof exports === 'undefined') {
     // Start up
 
     const urlPrefix = findScriptHost(FILENAME) || 'https://openwhyd.org',
-      urlSuffix = '?' + new Date().getTime();
+      urlSuffix = '?' + Date.now();
 
     console.info('loading bookmarklet stylesheet...');
     include(urlPrefix + CSS_FILEPATH + urlSuffix);

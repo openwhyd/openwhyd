@@ -92,18 +92,9 @@ module.exports = tseslint.config(
     },
   },
   {
-    // The bookmarklet is generated in two copies => SonarCloud considers any change as duplicated code.
-    // TODO: enable these rules after excluding these files from duplication detection.
-    files: [
-      'public/js/bookmarklet*.{js,ts}',
-      'misc/BrowserExt/**/bookmarklet.js',
-    ],
-    rules: {
-      'prefer-object-spread': 'off',
-      '@typescript-eslint/prefer-string-starts-ends-with': 'off',
-      'unicorn/prefer-date-now': 'off',
-      'unicorn/prefer-includes': 'off',
-    },
+    // Generated from public/js/bookmarklet*.ts: TypeScript transpiles object spreads into Object.assign()
+    files: ['public/js/bookmarklet.js', 'misc/BrowserExt/**/bookmarklet.js'],
+    rules: { 'prefer-object-spread': 'off' },
   },
   {
     // Prevent unhandled rejections in directories that don't have any floating promise yet.
