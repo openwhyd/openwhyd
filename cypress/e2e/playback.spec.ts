@@ -71,4 +71,15 @@ context('Playback', () => {
     cy.get('#btnPlay').click();
     cy.get('#btnPlay').should('not.have.class', 'playing');
   });
+
+  it('should report right away that a Bandcamp track could not be played', () => {
+    cy.intercept('GET', '/api/bandcampExtractor*', {
+      body: { error: 'no stream URL found' },
+    });
+    cy.visit('/bc/harissa/rooftop');
+    cy.get(`.post a.thumb`).click();
+
+    // should not wait for the 12 seconds timeout, cf playTimeoutMs in whydPlayer.js
+    cy.contains('we could not play', { timeout: 5000 }).should('be.visible');
+  });
 });
