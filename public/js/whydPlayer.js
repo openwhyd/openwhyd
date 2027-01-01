@@ -637,18 +637,20 @@ function WhydPlayer() {
       defaultDefaultParams,
     );
 
-  // skip MP3 files that can't be loaded (e.g. 404), without waiting for the timeout
-  const mp3Player = players.fi;
-  mp3Player.soundOptions.onload = function (success) {
-    if (success || mp3Player.widget !== this) return;
-    // ignore the previous track, if the next one was requested but is not loading yet
-    if (mp3Player.embedVars.trackId !== currentTrack?.trackId) return;
-    // this handler also cancels the timeout, and ignores errors if another player is active
-    mp3Player.eventHandlers.onError(mp3Player, {
-      code: 'load_error',
-      source: 'AudioFilePlayer',
-    });
-  };
+  // skip MP3 files and Jamendo tracks that can't be loaded (e.g. 404), without waiting for the timeout
+  for (const prefix of ['fi', 'ja']) {
+    const player = players[prefix]; // based on SoundManager
+    player.soundOptions.onload = function (success) {
+      if (success || player.widget !== this) return;
+      // ignore the previous track, if the next one was requested but is not loading yet
+      if (player.embedVars.trackId !== currentTrack?.trackId) return;
+      // this handler also cancels the timeout, and ignores errors if another player is active
+      player.eventHandlers.onError(player, {
+        code: 'load_error',
+        source: PLAYERS[prefix],
+      });
+    };
+  }
 
   // http://stackoverflow.com/questions/2450954/how-to-randomize-a-javascript-array
   function shuffleArray(array) {
