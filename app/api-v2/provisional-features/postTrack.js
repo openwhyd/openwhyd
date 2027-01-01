@@ -30,7 +30,7 @@ async function postTrack(user, postTrackRequest) {
   if (!eId || !eId.startsWith('/yt/'))
     throw new ErrorWithStatusCode(
       400,
-      `unsupported url: ${postTrackRequest.url}. Please provide the URL of a YouTube video.`,
+      `unsupported url: ${postTrackRequest.url}. Please provide the URL of a track from YouTube. Other platforms supported by Openwhyd are not accepted by this endpoint yet.`,
     );
   console.log(`/api/v2/postTrack, embed id: ${eId}`);
 

@@ -2,7 +2,11 @@
 
 const assert = require('node:assert');
 
-const { makeAuthenticationError } = require('../../app/api-v2/errors.js');
+const {
+  makeAuthenticationError,
+  sendError,
+  UNEXPECTED_ERROR,
+} = require('../../app/api-v2/errors.js');
 
 /** @param {string} message */
 const invalidTokenError = (message) =>
@@ -63,5 +67,27 @@ describe('makeAuthenticationError', () => {
     );
     assert.equal(error.statusCode, 401);
     assert.doesNotMatch(error.message, /something else/);
+  });
+});
+
+describe('sendError', () => {
+  it('logs the details of an unexpected error that is not an Error, without sending them', () => {
+    const originalConsoleError = console.error;
+    const logs = [];
+    const sent = [];
+    const response = {
+      status: (code) => ({ json: (body) => sent.push([code, body]) }),
+    };
+    console.error = (...args) => logs.push(args.join(' '));
+    try {
+      // @ts-ignore
+      sendError('/api/v2/dummy', response, { error: 'db failure' });
+    } finally {
+      console.error = originalConsoleError;
+    }
+    assert.deepEqual(sent, [[500, { error: UNEXPECTED_ERROR }]]);
+    assert.deepEqual(logs, [
+      "[api.v2] /api/v2/dummy ERROR: { error: 'db failure' }",
+    ]);
   });
 });

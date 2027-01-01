@@ -10,6 +10,7 @@
  * - any other error is logged, and replaced by a generic message.
  */
 
+const { inspect } = require('node:util');
 const { ErrorWithStatusCode } = require('../lib/ErrorWithStatusCode.js');
 
 const UNEXPECTED_ERROR =
@@ -88,8 +89,8 @@ exports.sendError = (endpoint, response, err) => {
  * @param {unknown} err
  */
 function logUnexpectedError(context, err) {
-  const details = err instanceof Error ? (err.stack ?? err.message) : err;
+  const details = inspect(err); // includes the stack of errors, and the properties of other objects
   console.error(
-    `[api.v2] ${context} ERROR: ${String(details).replace(/\s+/g, ' ').slice(0, 1000)}`,
+    `[api.v2] ${context} ERROR: ${details.replace(/\s+/g, ' ').slice(0, 1000)}`,
   );
 }

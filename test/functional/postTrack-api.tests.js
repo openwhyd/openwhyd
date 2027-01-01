@@ -326,7 +326,7 @@ describe('postTrack API', () => {
         .send({ url: 'https://example.com', title: 'Open Your Mind' })
         .expect(400);
 
-      assert.match(response.body.error, /URL of a YouTube video/);
+      assert.match(response.body.error, /URL of a track from YouTube/);
     });
 
     it('returns 500 without details when the track cannot be saved', async () => {
