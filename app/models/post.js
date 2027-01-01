@@ -271,7 +271,7 @@ function notifyMentionedUsers(post, cb) {
  * @param {unknown} eId
  */
 function getLoggableEid(eId) {
-  return String(eId).split(/[?#]/)[0];
+  return typeof eId === 'string' ? eId.split(/[?#]/)[0] : undefined;
 }
 
 exports.savePost = function (postObj, handler) {
