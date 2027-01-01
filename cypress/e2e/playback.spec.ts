@@ -119,11 +119,15 @@ context('Playback', () => {
       cy.visit('/u/000000000000000000000002'); // profile page of user 'dummy'
 
       const onError = cy.stub().as('onError');
-      cy.window().its('playem').invoke('on', 'onError', onError);
+      cy.window()
+        .its('playem')
+        .then((playem) => {
+          playem.on('onError', onError);
+          cy.spy(playem, 'stop').as('stop');
+        });
       cy.contains('.post', 'Broken track 2').find('a.thumb').click();
 
-      cy.get('@onError').should('have.been.calledTwice');
-      cy.wait(1000); // leave enough time for the player to loop, if it does
+      cy.get('@stop').should('have.been.calledOnce'); // never called if the player loops
       cy.get('@onError').should('have.been.calledTwice');
     });
   });
