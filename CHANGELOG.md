@@ -1,3 +1,10 @@
+## [1.70.8](https://github.com/openwhyd/openwhyd/compare/v1.70.7...v1.70.8) (2027-01-01)
+
+
+### Bug Fixes
+
+* **bookmarklet:** ignore data: and vbscript: links, like javascript: ones ([#1053](https://github.com/openwhyd/openwhyd/issues/1053)) ([c28ae8b](https://github.com/openwhyd/openwhyd/commit/c28ae8b2e8bddf1d9839d0b207b32cf861bd9422))
+
 ## [1.70.7](https://github.com/openwhyd/openwhyd/compare/v1.70.6...v1.70.7) (2027-01-01)
 
 
