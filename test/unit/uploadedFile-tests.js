@@ -1,9 +1,9 @@
 // $ npx mocha test/unit/uploadedFile-tests.js
 
-const assert = require('assert');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 
 const USER_A = '000000000000000000000001';
 const USER_B = '000000000000000000000002';

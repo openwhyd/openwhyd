@@ -1,6 +1,6 @@
 //@ts-check
 
-const assert = require('assert');
+const assert = require('node:assert');
 const { initMongoDb } = require('../mongodb-client'); // uses MONGODB_HOST, MONGODB_PORT, MONGODB_USER, MONGODB_PASS, MONGODB_DATABASE env vars
 const { resetTestDb } = require('../fixtures.js');
 const {

@@ -6,7 +6,7 @@
  * @author adrienjoly, whyd
  **/
 
-const fs = require('fs');
+const fs = require('node:fs');
 const mongodb = require('mongodb');
 const shellRunner = require('./mongodb-shell-runner.js');
 let userModel = null; // require("./user.js") will be lazy-loaded here

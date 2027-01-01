@@ -2,7 +2,7 @@
 
 // $ npx mocha test/unit/hot-tracks.tests.js
 
-const assert = require('assert');
+const assert = require('node:assert');
 const { getHotTracks } = require('../../app/features/hot-tracks.js');
 
 describe('hot tracks feature', () => {

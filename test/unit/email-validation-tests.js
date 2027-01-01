@@ -1,6 +1,6 @@
 // $ npx mocha test/unit/email-validation-tests.js
 
-const assert = require('assert');
+const assert = require('node:assert');
 const email = require('../../app/models/email-validation.js');
 
 describe('email validation', function () {

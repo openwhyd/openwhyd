@@ -1,6 +1,6 @@
 // @ts-check
 
-const util = require('util');
+const util = require('node:util');
 const mongodb = require('../app/models/mongodb.js');
 
 if (process.env['MONGODB_HOST'] === undefined)

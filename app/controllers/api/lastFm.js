@@ -4,8 +4,8 @@
  * @author adrienjoly, whyd
  */
 
-const crypto = require('crypto');
-const querystring = require('querystring');
+const crypto = require('node:crypto');
+const querystring = require('node:querystring');
 
 const userModel = require('../../models/user.js');
 const snip = require('../../snip.js');

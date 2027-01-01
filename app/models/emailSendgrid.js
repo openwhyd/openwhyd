@@ -3,9 +3,9 @@
  * to send emails through Sendgrid API.
  **/
 
-const https = require('https');
+const https = require('node:https');
 const snip = require('./../snip.js');
-const querystring = require('querystring');
+const querystring = require('node:querystring');
 
 if (process.env['SENDGRID_API_KEY'] === undefined)
   throw new Error(`missing env var: SENDGRID_API_KEY`);

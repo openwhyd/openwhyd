@@ -1,5 +1,5 @@
-const assert = require('assert');
-const util = require('util');
+const assert = require('node:assert');
+const util = require('node:util');
 const { fetchWithJar } = require('../native-fetch');
 const { ObjectId } = require('../approval-tests-helpers.js');
 const { OpenwhydTestEnv } = require('../OpenwhydTestEnv.js');

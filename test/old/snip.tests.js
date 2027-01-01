@@ -5,7 +5,7 @@
  * @author adrienjoly, whyd
  **/
 
-const assert = require('assert');
+const assert = require('node:assert');
 
 describe('snip.httpRequest', function () {
   const snip = require('../../app/snip.js');

@@ -3,6 +3,7 @@ const globals = require('globals');
 const tseslint = require('typescript-eslint');
 const prettierConfig = require('eslint-config-prettier');
 const prettierPlugin = require('eslint-plugin-prettier');
+const nodePlugin = require('eslint-plugin-n');
 const async = require('eslint-config-async');
 
 module.exports = tseslint.config(
@@ -25,7 +26,7 @@ module.exports = tseslint.config(
   ...tseslint.configs.recommended,
   prettierConfig,
   {
-    plugins: { prettier: prettierPlugin },
+    plugins: { prettier: prettierPlugin, n: nodePlugin },
     languageOptions: {
       parserOptions: {
         project: 'tsconfig.json',
@@ -41,6 +42,7 @@ module.exports = tseslint.config(
     },
     rules: {
       'prettier/prettier': 'error',
+      'n/prefer-node-protocol': 'error', // e.g. require('node:http') instead of require('http'), as expected by SonarCloud
       '@typescript-eslint/no-deprecated': 'warn',
       // rules that became stricter or were added in ESLint 9 / typescript-eslint 8: keep legacy behavior
       '@typescript-eslint/no-unused-expressions': 'warn',

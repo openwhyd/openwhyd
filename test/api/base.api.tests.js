@@ -1,5 +1,5 @@
-const assert = require('assert');
-const util = require('util');
+const assert = require('node:assert');
+const util = require('node:util');
 
 const { OpenwhydTestEnv } = require('../OpenwhydTestEnv.js');
 const api = require('../api-client.js');

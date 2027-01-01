@@ -4,7 +4,7 @@
  * @deprecated because this code has not been used for years
  **/
 
-const http = require('http');
+const http = require('node:http');
 
 const INDEX_NAME = 'whyd'; // "test";
 const INDEX_HOST = 'localhost';

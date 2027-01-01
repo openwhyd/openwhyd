@@ -4,7 +4,7 @@
  * @author adrienjoly, openwhyd
  */
 
-const fs = require('fs');
+const fs = require('node:fs');
 const snip = require('../snip.js');
 const mongodb = require('../models/mongodb.js');
 const userModel = require('../models/user.js');

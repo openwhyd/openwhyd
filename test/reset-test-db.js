@@ -1,7 +1,7 @@
 //@ts-check
 
-const fs = require('fs');
-const util = require('util');
+const fs = require('node:fs');
+const util = require('node:util');
 const mongodb = require('../app/models/mongodb.js');
 const { ImageStorage } = require('../app/infrastructure/ImageStorage.js');
 

@@ -1,6 +1,6 @@
 //@ts-check
 
-const vm = require('vm');
+const vm = require('node:vm');
 const mongodb = require('mongodb');
 
 const LOG_PREFIX = '[mongo shell]';

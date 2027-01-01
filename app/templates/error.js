@@ -5,7 +5,7 @@
  * @author adrienjoly, whyd
  **/
 
-const fs = require('fs');
+const fs = require('node:fs');
 const snip = require('../snip.js');
 const mainTemplate = require('../templates/mainTemplate.js');
 
