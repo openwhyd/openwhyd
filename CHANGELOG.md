@@ -1,3 +1,10 @@
+## [1.70.2](https://github.com/openwhyd/openwhyd/compare/v1.70.1...v1.70.2) (2027-01-01)
+
+
+### Bug Fixes
+
+* **api-v2:** return errors that callers can understand and act on ([#1044](https://github.com/openwhyd/openwhyd/issues/1044)) ([f2bf7c0](https://github.com/openwhyd/openwhyd/commit/f2bf7c02af5de51ab1ce1bb61ebe90710f302514))
+
 ## [1.70.1](https://github.com/openwhyd/openwhyd/compare/v1.70.0...v1.70.1) (2027-01-01)
 
 
