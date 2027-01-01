@@ -18,6 +18,7 @@ const ACCEPTED_SOURCES = {
       /^\/sc\/[\w-]+\/(?!(?:albums|comments|followers|following|likes|popular-tracks|reposts|sets|tracks)$)[\w-]+$/i,
   },
   vi: { name: 'Vimeo', trackEid: /^\/vi\/\d+$/ },
+  // accepted on purpose, even though our player can't play them yet (it relies on Flash)
   dm: { name: 'Dailymotion', trackEid: /^\/dm\/[\w-]+$/ },
 };
 
