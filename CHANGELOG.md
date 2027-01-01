@@ -1,3 +1,10 @@
+# [1.70.0](https://github.com/openwhyd/openwhyd/compare/v1.69.0...v1.70.0) (2027-01-01)
+
+
+### Features
+
+* **api-v2:** add authenticated comment creation endpoint ([#1041](https://github.com/openwhyd/openwhyd/issues/1041)) ([65d7886](https://github.com/openwhyd/openwhyd/commit/65d7886b2586470c7270b840e836715910c64b7f))
+
 # [1.69.0](https://github.com/openwhyd/openwhyd/compare/v1.68.3...v1.69.0) (2026-12-28)
 
 
