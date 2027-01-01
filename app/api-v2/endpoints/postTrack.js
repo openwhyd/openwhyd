@@ -21,7 +21,7 @@ function normalizeThumbnailUrl(thumbnail) {
   // URL() already encodes the other characters that could end a CSS url() or a HTML attribute
   return url.href.replace(
     /['()\\]/g,
-    (char) => `%${char.charCodeAt(0).toString(16)}`,
+    (char) => `%${char.codePointAt(0).toString(16)}`,
   );
 }
 
