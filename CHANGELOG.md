@@ -1,3 +1,10 @@
+## [1.70.5](https://github.com/openwhyd/openwhyd/compare/v1.70.4...v1.70.5) (2027-01-01)
+
+
+### Bug Fixes
+
+* **player:** don't restart YouTube tracks when seeking ([#1048](https://github.com/openwhyd/openwhyd/issues/1048)) ([8c7d6c0](https://github.com/openwhyd/openwhyd/commit/8c7d6c05083784d66c82742be81e5ffb53f87cf6))
+
 ## [1.70.4](https://github.com/openwhyd/openwhyd/compare/v1.70.3...v1.70.4) (2027-01-01)
 
 
