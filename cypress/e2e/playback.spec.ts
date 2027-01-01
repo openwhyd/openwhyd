@@ -82,4 +82,49 @@ context('Playback', () => {
     // should not wait for the 12 seconds timeout, cf playTimeoutMs in whydPlayer.js
     cy.contains('we could not play', { timeout: 5000 }).should('be.visible');
   });
+
+  context('with MP3 files that can not be loaded', () => {
+    const BROKEN_MP3_URL = SAMPLE_MP3_URL.replace('sample-15s', 'missing'); // => HTTP 404
+
+    const postTrack = (name: string, url: string) =>
+      cy.postDummyTracks(1, { name, eId: `/fi/${url}` });
+
+    beforeEach(() => {
+      // the browser rejects the promise returned by audio.play(), for these files
+      cy.on(
+        'uncaught:exception',
+        (err) => !err.message.includes('no supported source'),
+      );
+      cy.fixture('users.js').then(({ dummy }) => cy.login(dummy));
+    });
+
+    it('should skip a broken MP3 track right away', () => {
+      // most recent tracks are listed first
+      postTrack('Working track', SAMPLE_MP3_URL);
+      postTrack('Broken track', BROKEN_MP3_URL);
+      cy.visit('/u/000000000000000000000002'); // profile page of user 'dummy'
+      cy.contains('.post', 'Broken track').find('a.thumb').click();
+
+      // should not wait for Playem's timeout (at least 10 seconds)
+      cy.get('#trackTitle', { timeout: 5000 }).should(
+        'contain.text',
+        'Working track',
+      );
+      cy.get('#btnPlay.playing').should('be.visible');
+    });
+
+    it('should stop after trying each track once, if they are all broken', () => {
+      postTrack('Broken track 1', `${BROKEN_MP3_URL}?1`);
+      postTrack('Broken track 2', `${BROKEN_MP3_URL}?2`);
+      cy.visit('/u/000000000000000000000002'); // profile page of user 'dummy'
+
+      const onError = cy.stub().as('onError');
+      cy.window().its('playem').invoke('on', 'onError', onError);
+      cy.contains('.post', 'Broken track 2').find('a.thumb').click();
+
+      cy.get('@onError').should('have.been.calledTwice');
+      cy.wait(1000); // leave enough time for the player to loop, if it does
+      cy.get('@onError').should('have.been.calledTwice');
+    });
+  });
 });

@@ -390,6 +390,11 @@ function WhydPlayer() {
     }
   }
 
+  // tracks that failed since the last time a track was actually playing,
+  // to stop instead of looping endlessly when no track of the queue can be played
+  const failedTracks = new Set();
+  const getTrackKey = (track) => track.trackId || track.url;
+
   // handlers for events coming from Playem
   const playemEventHandlers = {
     onError: function (e) {
@@ -422,7 +427,12 @@ function WhydPlayer() {
         err: e || {}, // TODO: check that format is correct
       };
       logTrackPlay();
-      if (window.playem.getQueue().length > 1) window.playem.next();
+      failedTracks.add(getTrackKey(currentTrack));
+      const queue = window.playem.getQueue();
+      const canPlayAnother = queue.some(
+        (track) => !failedTracks.has(getTrackKey(track)),
+      );
+      if (queue.length > 1 && canPlayAnother) window.playem.next();
       else window.playem.stop();
     },
     onReady: function () {
@@ -497,6 +507,7 @@ function WhydPlayer() {
       }
     },
     onTrackInfo: function (info) {
+      if (info.trackPosition > 0) failedTracks.clear();
       setProgress(Number(info.trackPosition) / Number(info.trackDuration));
     },
   };
@@ -613,7 +624,8 @@ function WhydPlayer() {
       fi: 'AudioFilePlayer',
       sp: 'SpotifyPlayer',
     },
-    players = [];
+    /** @type {Record<string, any>} */
+    players = {};
 
   for (const prefix in PLAYERS)
     players[prefix] = window.playem.addPlayer(
@@ -625,10 +637,12 @@ function WhydPlayer() {
   const mp3Player = players.fi;
   mp3Player.soundOptions.onload = function (success) {
     if (success || mp3Player.widget !== this) return;
-    if (!currentTrack || currentTrack.player !== mp3Player) return;
-    window.playem.emit('onError', {
+    // ignore the previous track, if the next one was requested but is not loading yet
+    if (mp3Player.embedVars.trackId !== currentTrack?.trackId) return;
+    // this handler also cancels the timeout, and ignores errors if another player is active
+    mp3Player.eventHandlers.onError(mp3Player, {
       code: 'load_error',
-      source: mp3Player.label,
+      source: 'AudioFilePlayer',
     });
   };
 
