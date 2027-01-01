@@ -1,3 +1,5 @@
+## [1.70.3](https://github.com/openwhyd/openwhyd/compare/v1.70.2...v1.70.3) (2027-01-01)
+
 ## [1.70.2](https://github.com/openwhyd/openwhyd/compare/v1.70.1...v1.70.2) (2027-01-01)
 
 
