@@ -1,3 +1,15 @@
+# [1.71.0](https://github.com/openwhyd/openwhyd/compare/v1.70.9...v1.71.0) (2027-01-01)
+
+
+### Bug Fixes
+
+* **player:** skip MP3 files that cannot be loaded, without waiting for the timeout ([#1058](https://github.com/openwhyd/openwhyd/issues/1058)) ([ec0c161](https://github.com/openwhyd/openwhyd/commit/ec0c16142ff9482c7d29a1276bde59fac5708d4f))
+
+
+### Features
+
+* **api-v2:** accept SoundCloud, Vimeo and Dailymotion tracks in postTrack ([#1056](https://github.com/openwhyd/openwhyd/issues/1056)) ([8521921](https://github.com/openwhyd/openwhyd/commit/85219219c10e0d65c686956fec45f4666b2d2411))
+
 ## [1.70.9](https://github.com/openwhyd/openwhyd/compare/v1.70.8...v1.70.9) (2027-01-01)
 
 
