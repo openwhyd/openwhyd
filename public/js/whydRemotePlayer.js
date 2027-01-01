@@ -93,7 +93,10 @@
       const method = message.code;
       let args = message.data;
       //console.log("[iframe] parent sends:", method, args);
-      if (typeof player[method] === 'function') {
+      if (method === 'setTrackPosition') {
+        // allowSeekAhead is required to seek to a part that is not buffered yet
+        player.player?.seekTo?.(args[0], true);
+      } else if (typeof player[method] === 'function') {
         if (method === 'getTrackPosition') {
           args = [
             function (pos) {

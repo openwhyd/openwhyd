@@ -1,13 +1,8 @@
 const assert = require('node:assert');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
 
 const VIDEO_ID = 'abcdefghijk';
-const SCRIPT_PATH = path.join(
-  __dirname,
-  '../../public/js/playem-youtube-iframe-patch.js',
-);
+const SCRIPT_PATH =
+  require.resolve('../../public/js/playem-youtube-iframe-patch.js');
 
 /** Loads the script in a fake web page, where YouTube's API is simulated. */
 function makePlayer() {
@@ -43,28 +38,27 @@ function makePlayer() {
     location: { href: 'https://openwhyd.org/', protocol: 'https:' },
     addEventListener: (_, handler) => (onMessage = handler),
   };
-  const context = vm.createContext({
-    window,
-    console: { log() {}, warn() {}, error() {} }, // eslint-disable-line @typescript-eslint/no-empty-function
-    document: {
-      createElement: () => ({
-        style: {},
-        setAttribute(name, value) {
-          if (name === 'src' && value) iframeOrigin = new URL(value).origin;
-        },
-        contentWindow: {
-          postMessage: (message) => iframeCalls.push(JSON.parse(message)),
-        },
-      }),
-    },
-  });
+  const document = {
+    createElement: () => ({
+      style: {},
+      setAttribute(name, value) {
+        if (name === 'src' && value) iframeOrigin = new URL(value).origin;
+      },
+      contentWindow: {
+        postMessage: (message) => iframeCalls.push(JSON.parse(message)),
+      },
+    }),
+  };
+  Object.assign(global, { window, document });
   // in a web page, global variables are properties of window
-  Object.defineProperty(context, 'YoutubePlayer', {
+  Object.defineProperty(global, 'YoutubePlayer', {
+    configurable: true,
     get: () => window.YoutubePlayer,
   });
-  vm.runInContext(fs.readFileSync(SCRIPT_PATH, 'utf8'), context);
+  delete require.cache[SCRIPT_PATH];
+  const YoutubeIframePlayer = require(SCRIPT_PATH);
 
-  const player = new context.YoutubeIframePlayer(
+  const player = new YoutubeIframePlayer(
     {},
     {
       playerContainer: {
@@ -99,6 +93,12 @@ function makePlayer() {
 }
 
 describe('playem-youtube-iframe-patch', () => {
+  afterEach(() => {
+    delete global.window;
+    delete global.document;
+    delete global.YoutubePlayer;
+  });
+
   it('should allow YouTube to seek to a part that is not buffered yet', () => {
     const { player, seekCalls } = makePlayer();
     player.play(VIDEO_ID);

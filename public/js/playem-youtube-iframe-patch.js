@@ -448,3 +448,6 @@ function YoutubeIframePlayer() {
   YoutubeIframePlayer.prototype.fetchMetadata = fetchMetadata;
   YoutubeIframePlayer.prototype.searchTracks = searchTracksViaOEmbed;
 })();
+
+// allows unit tests to load this file from Node.js
+if (typeof module !== 'undefined') module.exports = YoutubeIframePlayer;
