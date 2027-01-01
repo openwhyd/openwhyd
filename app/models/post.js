@@ -266,18 +266,34 @@ function notifyMentionedUsers(post, cb) {
   }
 }
 
+/**
+ * The eId of audio files and streams includes their URL => don't log its parameters, which may contain credentials.
+ * @param {unknown} eId
+ */
+function getLoggableEid(eId) {
+  return typeof eId === 'string' ? eId.split(/[?#]/)[0] : undefined;
+}
+
 exports.savePost = function (postObj, handler) {
   const pId = postObj._id;
   async function whenDone(error, result) {
     if (error || !result) {
       logError(
-        `[post] savePost, uId: ${postObj.uId}, eId: ${postObj.eId}`,
+        `[post] savePost, uId: ${postObj.uId}, eId: ${getLoggableEid(postObj.eId)}`,
         error,
       );
       handler();
     } else {
-      console.log('savePost::whenDone', { result });
       if (Array.isArray(result)) result = result[0];
+      console.log(
+        '[post] savePost',
+        // JSON escapes line breaks, as legacy endpoints don't validate eId
+        JSON.stringify({
+          uId: postObj.uId,
+          eId: getLoggableEid(postObj.eId),
+          pId: result._id,
+        }),
+      );
       const post = await mongodb.collections['post'].findOne({
         _id: ObjectId('' + result._id),
       });
