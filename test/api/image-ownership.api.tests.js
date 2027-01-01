@@ -1,7 +1,7 @@
-const fs = require('fs');
-const path = require('path');
-const assert = require('assert');
-const util = require('util');
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert');
+const util = require('node:util');
 
 const { OpenwhydTestEnv } = require('../OpenwhydTestEnv.js');
 const { ADMIN_USER, DUMMY_USER } = require('../fixtures.js');
@@ -169,7 +169,7 @@ describe('image ownership and error messages', function () {
   it('uploading an image that cannot be processed returns an error without technical details', async () => {
     // given a text file disguised as an image
     const fakeImagePath = path.join(
-      fs.mkdtempSync(path.join(require('os').tmpdir(), 'openwhyd-')),
+      fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'openwhyd-')),
       'fake.png',
     );
     fs.writeFileSync(fakeImagePath, 'this is not an image');

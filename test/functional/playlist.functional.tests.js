@@ -5,7 +5,7 @@
  * @typedef {import('../../app/domain/spi/UserRepository').UserRepository} UserRepository
  * @typedef {import('../../app/domain/spi/ImageRepository').ImageRepository} ImageRepository
  */
-const assert = require('assert');
+const assert = require('node:assert');
 
 const { makeFeatures: features } = require('../../app/domain/OpenWhydFeatures');
 const User = require('../../app/domain/user/User');

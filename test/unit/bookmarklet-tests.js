@@ -1,6 +1,6 @@
 // $ npx mocha test/unit/bookmarklet-tests.js
 
-const assert = require('assert');
+const assert = require('node:assert');
 const {
   makeBookmarklet,
   pageDetectors,

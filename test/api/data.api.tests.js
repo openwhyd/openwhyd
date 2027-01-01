@@ -1,5 +1,5 @@
-const vm = require('vm');
-const assert = require('assert');
+const vm = require('node:vm');
+const assert = require('node:assert');
 const { fetchText } = require('../native-fetch');
 
 const { OpenwhydTestEnv } = require('../OpenwhydTestEnv.js');

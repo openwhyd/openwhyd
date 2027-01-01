@@ -1,7 +1,7 @@
 // Run with: $ npm run test:approval:routes
 
 const test = require('ava').default;
-const { promisify } = require('util');
+const { promisify } = require('node:util');
 const {
   readMongoDocuments,
   insertTestData,

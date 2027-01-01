@@ -1,4 +1,4 @@
-const util = require('util');
+const util = require('node:util');
 
 // search functions -- not a controller
 

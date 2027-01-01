@@ -4,7 +4,7 @@
  * @author adrienjoly, whyd
  */
 
-const crypto = require('crypto');
+const crypto = require('node:crypto');
 
 const TOKEN_EXPIRY = 1000 * 60 * 10; // 10 minutes
 

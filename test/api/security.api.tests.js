@@ -1,5 +1,5 @@
-const { promisify } = require('util');
-const assert = require('assert');
+const { promisify } = require('node:util');
+const assert = require('node:assert');
 
 const { OpenwhydTestEnv } = require('../OpenwhydTestEnv.js');
 const { ADMIN_USER, DUMMY_USER } = require('../fixtures.js');

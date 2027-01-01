@@ -1,7 +1,7 @@
 // usage: run from http://localhost:8080/admin/test
 // TODO: turn this script into a proper integration test and move it outside of the app
 
-const querystring = require('querystring');
+const querystring = require('node:querystring');
 const snip = require('../../../snip.js');
 const config = require('../../../models/config.js'); // {urlPrefix:"http://localhost:8000"};
 

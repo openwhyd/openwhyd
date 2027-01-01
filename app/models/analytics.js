@@ -3,7 +3,7 @@
  * @author adrienjoly, whyd
  **/
 
-const fs = require('fs');
+const fs = require('node:fs');
 const snip = require('../snip.js');
 
 const playlogStream = fs.createWriteStream('./playlog.json.log', {

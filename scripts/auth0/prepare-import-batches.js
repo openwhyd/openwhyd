@@ -3,8 +3,8 @@
 // 2. $ node ./scripts/auth0/prepare-import-batches.js
 // 3. $ ./import-prod-users.sh
 
-const fs = require('fs');
-const readline = require('readline');
+const fs = require('node:fs');
+const readline = require('node:readline');
 
 // Replace 'your-text-file.txt' with the path to your text file
 const inputFile = 'prod-users.json-lines';

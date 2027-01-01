@@ -1,6 +1,6 @@
-const fs = require('fs');
-const assert = require('assert');
-const util = require('util');
+const fs = require('node:fs');
+const assert = require('node:assert');
+const util = require('node:util');
 
 const { OpenwhydTestEnv } = require('../OpenwhydTestEnv.js');
 const { ADMIN_USER, DUMMY_USER, FAKE_ID } = require('../fixtures.js');

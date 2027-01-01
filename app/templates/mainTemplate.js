@@ -4,8 +4,8 @@
  * @author adrienjoly, whyd
  **/
 
-const fs = require('fs');
-const util = require('util');
+const fs = require('node:fs');
+const util = require('node:util');
 const snip = require('../snip.js');
 const uiSnippets = snip;
 const config = require('../models/config.js');

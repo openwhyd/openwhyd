@@ -1,5 +1,5 @@
-const http = require('http');
-const querystring = require('querystring');
+const http = require('node:http');
+const querystring = require('node:querystring');
 const errorTemplate = require('../templates/error.js');
 const snip = require('../snip.js');
 const auth0 = require('../lib/auth0');
