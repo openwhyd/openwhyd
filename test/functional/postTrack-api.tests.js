@@ -11,9 +11,7 @@ const {
 const { UNEXPECTED_ERROR } = require('../../app/api-v2/errors.js');
 const config = require('../../app/models/config.js');
 const postModel = require('../../app/models/post.js');
-const {
-  postTrack,
-} = require('../../app/api-v2/provisional-features/postTrack.js');
+const postTrack = require('../../app/api-v2/endpoints/postTrack.js');
 
 describe('postTrack API', () => {
   const scope = 'post:track';
@@ -22,7 +20,7 @@ describe('postTrack API', () => {
     title: 'Open Your Mind',
   };
 
-  const api = setupApiV2({ postTrack });
+  const api = setupApiV2(postTrack);
 
   /** @type {any[]} */
   let savedPosts;
@@ -37,14 +35,13 @@ describe('postTrack API', () => {
   });
 
   /** @param {object} body */
-  const postTrackRequest = (body) =>
-    api.post('postTrack', { scope }).send(body);
+  const postTrackRequest = (body) => api.post({ scope }).send(body);
 
   itBehavesLikeAnApiV2Endpoint(api, {
     name: 'postTrack',
     scope,
     validBody,
-    rateLimit: 1,
+    maxRequestsPerMinute: 12,
   });
 
   it('saves the track and returns its url', async () => {
@@ -88,6 +85,16 @@ describe('postTrack API', () => {
     }).expect(400);
 
     assert.match(response.body.error, /toPlaylistId must be number/);
+    assert.deepEqual(savedPosts, []);
+  });
+
+  it('returns 400 when required fields are missing', async () => {
+    const response = await postTrackRequest({}).expect(400);
+
+    assert.match(
+      response.body.error,
+      /^Invalid postTrack request: data must have required property/,
+    );
     assert.deepEqual(savedPosts, []);
   });
 

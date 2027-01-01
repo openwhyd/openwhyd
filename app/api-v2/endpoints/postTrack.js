@@ -61,4 +61,22 @@ async function postTrack(user, postTrackRequest) {
   return { url: `${process.env.WHYD_URL_PREFIX}/c/${posted._id}` };
 }
 
-exports.postTrack = postTrack;
+/** @type {import('../types.ts').Endpoint<import('../../domain/api/Features.js').PostTrackRequest>} */
+module.exports = {
+  name: 'postTrack',
+  scope: 'post:track',
+  maxRequestsPerMinute: 12,
+  requestSchema: {
+    type: 'object',
+    properties: {
+      url: { type: 'string' },
+      title: { type: 'string' },
+      thumbnail: { type: 'string', nullable: true },
+      description: { type: 'string', nullable: true },
+      toPlaylistId: { type: 'number', nullable: true },
+    },
+    required: ['url', 'title'],
+    additionalProperties: false,
+  },
+  handler: postTrack,
+};

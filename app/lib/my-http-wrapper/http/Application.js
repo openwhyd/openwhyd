@@ -7,12 +7,6 @@ const formidable = require('formidable');
 const qset = require('q-set'); // instead of body-parser, for form fields with brackets
 const sessionTracker = require('../../../controllers/admin/session.js');
 const {
-  postTrack,
-} = require('../../../api-v2/provisional-features/postTrack.js');
-const {
-  addComment,
-} = require('../../../api-v2/provisional-features/addComment.js');
-const {
   globalRateLimiter,
   apiRateLimiter,
   authRateLimiter,
@@ -176,7 +170,7 @@ exports.Application = class Application {
           issuerBaseURL: process.env.AUTH0_ISSUER_BASE_URL, // identifier of the Auth0 account
           urlPrefix: process.env.WHYD_URL_PREFIX, // identifier of Openwhyd API v2, as set on Auth0
         },
-        { postTrack, addComment },
+        require('../../../api-v2/endpoints/index.js').endpoints,
       );
     }
 
