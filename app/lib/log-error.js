@@ -11,7 +11,9 @@ const MAX_LENGTH = 1000;
  */
 exports.logError = (context, error) => {
   const details = inspect(error); // includes the stack of errors, and the properties of other objects
-  console.error(
-    `${context} ERROR: ${details.replace(/\s+/g, ' ').slice(0, MAX_LENGTH)}`,
+  // `context` may include values sent by clients => remove line breaks from it too
+  const [safeContext, safeDetails] = [context, details].map((text) =>
+    text.replace(/\s+/g, ' ').slice(0, MAX_LENGTH),
   );
+  console.error(`${safeContext} ERROR: ${safeDetails}`);
 };

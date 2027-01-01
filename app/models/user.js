@@ -877,30 +877,31 @@ exports.renameUser = async function (features, uid, name, callback) {
   }
 };
 
-exports.fetchUserFields = function (subList, attrToCopy, cb) {
+/**
+ * Add fields from the db to each user of `subList`.
+ * Callers must handle the rejection of the returned promise: `cb` is not called if the query fails.
+ */
+exports.fetchUserFields = async function (subList, attrToCopy, cb) {
   const uidList = [];
   if (subList) for (const i in subList) uidList.push(subList[i].id);
   if (uidList.length) {
     const attrSet = snip.arrayToSet(attrToCopy, 1);
-    exports.fetchMulti(
+    const userList = await exports.fetchMulti(
       { _id: { $in: uidList } },
       { fields: attrSet },
-      function (userList) {
-        const uidSet = {};
-        if (userList)
-          for (const i in userList) uidSet['' + userList[i]._id] = userList[i];
-        for (const i in subList)
-          for (const j in attrToCopy)
-            if (subList[i] && uidSet[subList[i].id])
-              subList[i][attrToCopy[j]] = uidSet[subList[i].id][attrToCopy[j]];
-        cb(subList);
-      },
     );
-  } else cb();
+    const uidSet = {};
+    for (const user of userList) uidSet['' + user._id] = user;
+    for (const i in subList)
+      for (const j in attrToCopy)
+        if (subList[i] && uidSet[subList[i].id])
+          subList[i][attrToCopy[j]] = uidSet[subList[i].id][attrToCopy[j]];
+    cb?.(subList);
+  } else cb?.();
 };
 
 exports.fetchUserBios = function (subList, cb) {
-  exports.fetchUserFields(subList, ['name', 'bio'], cb);
+  return exports.fetchUserFields(subList, ['name', 'bio'], cb);
 };
 
 exports.fetchPlaylists = async function (user, params, cb) {

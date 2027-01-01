@@ -6,6 +6,7 @@ const snip = require('../../snip.js');
 const followModel = require('../../models/follow.js');
 const notifModel = require('../../models/notif.js');
 const userModel = require('../../models/user.js');
+const { logError } = require('../../lib/log-error.js');
 
 const IMPLICIT_PARAMS = { _1: 'action', _2: 'id' }; //[null, "action", "id"];
 
@@ -20,6 +21,7 @@ const follow = async function (reqParams, dbHandler) {
       const followedUser = await new Promise((resolve) =>
         userModel.fetchByUid(reqParams.tId, resolve),
       );
+      if (!followedUser) return dbHandler('user not found');
       const obj = {
         uId: reqParams.uId,
         uNm: reqParams.uNm,
@@ -27,7 +29,15 @@ const follow = async function (reqParams, dbHandler) {
         tNm: followedUser.name,
       };
       followModel.add(obj, dbHandler);
-      notifModel.subscribedToUser(reqParams.uId, reqParams.tId /*.substr(3)*/);
+      // let the notification run in the background => no await
+      notifModel
+        .subscribedToUser(reqParams.uId, reqParams.tId)
+        .catch((err) =>
+          logError(
+            `[api.follow] subscribedToUser, uId: ${reqParams.uId}, tId: ${reqParams.tId}`,
+            err,
+          ),
+        );
       break;
     }
     case 'delete': {
@@ -41,44 +51,31 @@ const follow = async function (reqParams, dbHandler) {
 };
 
 const PUBLIC_ACTIONS = {
-  fetchFollowers: function (p, cb) {
+  fetchFollowers: function (p) {
     const sanitized = snip.sanitizePaginationParams(
       { skip: p.skip, limit: p.limit },
       50,
     );
-    followModel.fetchFollowers(p.id, sanitized, cb);
+    return followModel.fetchFollowers(p.id, sanitized);
   },
-  fetchFollowing: function (p, cb) {
+  fetchFollowing: function (p) {
     const sanitized = snip.sanitizePaginationParams(
       { skip: p.skip, limit: p.limit },
       50,
     );
-    followModel.fetchFollowing(p.id, sanitized, cb);
+    return followModel.fetchFollowing(p.id, sanitized);
   },
 };
 
-function ranPublicAction(loggedUser, reqParams, cb) {
-  const p = snip.translateFields(reqParams, IMPLICIT_PARAMS); //translateParams(reqParams);
-  const action = PUBLIC_ACTIONS[p.action];
-  if (action) {
-    const fetchSubscriptionStatus = (res) => {
-      const uids = snip
-        .objArrayToValueArray(res, 'uId')
-        .concat(snip.objArrayToValueArray(res, 'tId'));
-      followModel.fetch(
-        { uId: loggedUser.id, tId: { $in: uids } },
-        null,
-        function (subscrStatus) {
-          const subscrSet = snip.objArrayToSet(subscrStatus, 'tId', true);
-          for (const i in res)
-            res[i].isSubscribing = subscrSet[res[i].uId || res[i].tId];
-          cb(res);
-        },
-      );
-    };
-    action(p, !loggedUser || !p.isSubscr ? cb : fetchSubscriptionStatus);
-    return true;
-  }
+async function populateSubscriptionStatus(loggedUser, users) {
+  const uids = users.map(({ uId, tId }) => uId || tId);
+  const subscriptions = await followModel.fetch({
+    uId: loggedUser.id,
+    tId: { $in: uids },
+  });
+  const subscrSet = snip.objArrayToSet(subscriptions, 'tId', true);
+  for (const user of users)
+    user.isSubscribing = subscrSet[user.uId || user.tId];
 }
 
 exports.controller = async function (request, reqParams, response) {
@@ -97,12 +94,13 @@ exports.controller = async function (request, reqParams, response) {
   };
 
   const user = await request.checkLogin(/*response*/);
-  if (
-    ranPublicAction(user, reqParams, function (res) {
-      response.renderJSON(res);
-    })
-  )
+  const p = snip.translateFields(reqParams, IMPLICIT_PARAMS); //translateParams(reqParams);
+  if (Object.keys(PUBLIC_ACTIONS).includes(p.action)) {
+    const users = await PUBLIC_ACTIONS[p.action](p);
+    if (user && p.isSubscr) await populateSubscriptionStatus(user, users);
+    response.renderJSON(users);
     return;
+  }
 
   // make sure a registered user is logged, or return an error page
   if (!user) return sendResult({ error: 'please login first' });
@@ -110,5 +108,5 @@ exports.controller = async function (request, reqParams, response) {
   reqParams.uId = user.id;
   reqParams.uNm = user.name;
 
-  follow(reqParams, sendResult);
+  await follow(reqParams, sendResult);
 };
