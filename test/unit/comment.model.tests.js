@@ -1,0 +1,51 @@
+// @ts-check
+
+const assert = require('assert');
+
+const mongodb = require('../../app/models/mongodb.js');
+const commentModel = require('../../app/models/comment.js');
+
+describe('comment model', () => {
+  const originalCollections = { ...mongodb.collections };
+  const uId = '507f1f77bcf86cd799439000';
+  const pId = '507f1f77bcf86cd799439011';
+  let insertCount;
+
+  beforeEach(() => {
+    insertCount = 0;
+    Object.assign(mongodb.collections, {
+      user: { findOne: async () => ({ name: 'test user' }) },
+      post: { findOne: async () => null }, // => no notifications
+      comment: {
+        findOne: async () => null,
+        insertOne: async () => {
+          insertCount++;
+          return { insertedId: 'dummy' };
+        },
+      },
+    });
+  });
+
+  afterEach(() => {
+    for (const name of ['user', 'post', 'comment'])
+      delete mongodb.collections[name];
+    Object.assign(mongodb.collections, originalCollections);
+  });
+
+  /** @param {string} text */
+  const insert = (text) =>
+    new Promise((resolve, reject) =>
+      commentModel.insert({ uId, pId, text }, resolve).catch(reject),
+    );
+
+  it('accepts comments of 5000 characters, including emojis', async () => {
+    await insert('🎵'.repeat(5000));
+    assert.equal(insertCount, 1);
+  });
+
+  it('rejects comments of more than 5000 characters', async () => {
+    const result = await insert('a'.repeat(5001));
+    assert.match(result.error, /too long/);
+    assert.equal(insertCount, 0);
+  });
+});

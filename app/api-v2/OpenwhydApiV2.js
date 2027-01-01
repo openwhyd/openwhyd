@@ -14,6 +14,7 @@ const {
   userCollection,
 } = require('../infrastructure/mongodb/UserCollection.js');
 const { ErrorWithStatusCode } = require('../lib/ErrorWithStatusCode.js');
+const { MAX_COMMENT_LENGTH } = require('../models/comment.js');
 
 /** @type {import('ajv').JSONSchemaType<import('../domain/api/Features.js').PostTrackRequest>} */
 // @ts-ignore type checking for JSONSchemaType can only work if strictNullChecks is enabled
@@ -56,7 +57,7 @@ const addCommentSchema = {
   type: 'object',
   properties: {
     pId: { type: 'string' },
-    text: { type: 'string' },
+    text: { type: 'string', maxLength: MAX_COMMENT_LENGTH },
   },
   required: ['pId', 'text'],
   additionalProperties: false,
@@ -166,6 +167,22 @@ exports.injectOpenwhydAPIV2 = (app, authParams, features) => {
   });
 
   if (features.addComment) {
+    // Applied after authentication, because requests are counted per user (not per IP).
+    const addCommentRateLimiter = rateLimit({
+      windowMs: 60 * 1000, // 1 minute
+      limit: 6, // Limit each user to 6 requests per `window`
+      keyGenerator: (_, response) => response.locals.userId,
+      handler: (_request, _response, next) =>
+        next(
+          new ErrorWithStatusCode(
+            429,
+            'Too many comments, please try again later',
+          ),
+        ),
+      standardHeaders: true, // Return rate limit info in the `RateLimit-*` headers
+      legacyHeaders: false, // Disable the `X-RateLimit-*` headers.
+    });
+
     app.post('/api/v2/addComment', async (request, response) => {
       try {
         console.log('/api/v2/addComment');
@@ -174,6 +191,13 @@ exports.injectOpenwhydAPIV2 = (app, authParams, features) => {
           request,
           response,
           'comments:write',
+        );
+
+        response.locals.userId = user.id; // for addCommentRateLimiter
+        await new Promise((resolve, reject) =>
+          addCommentRateLimiter(request, response, (err) =>
+            err ? reject(err) : resolve(null),
+          ),
         );
 
         const addCommentRequest = validateAddCommentRequest(request.body);

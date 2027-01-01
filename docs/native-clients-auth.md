@@ -7,7 +7,39 @@ On openwhyd.org, all authentication is delegated to Auth0. The legacy `POST /log
 ## What already exists
 
 - **Read-only access**: the [Data Export API](./API.md#openwhyd-data-export-api) needs no authentication.
-- **Write access (partial)**: `POST /api/v2/postTrack` (see `app/api-v2/OpenwhydApiV2.js`) requires an Auth0 JWT bearer access token with audience `${WHYD_URL_PREFIX}/api/v2/` and the `post:track` scope. A valid token without that scope receives a 403 response. It is currently the only API v2 endpoint, and it is rate-limited to 1 request / 5 seconds / IP.
+- **Write access (partial)**: API v2 endpoints (see `app/api-v2/OpenwhydApiV2.js`) require an Auth0 JWT bearer access token with audience `${WHYD_URL_PREFIX}/api/v2/` and the scope of the endpoint. A valid token without that scope receives a 403 response.
+
+| Endpoint                  | Scope            | Rate limit              |
+| ------------------------- | ---------------- | ----------------------- |
+| `POST /api/v2/postTrack`  | `post:track`     | 1 request / 5 sec / IP  |
+| `POST /api/v2/addComment` | `comments:write` | 6 requests / min / user |
+
+Requests exceeding a rate limit receive a 429 response.
+
+### `POST /api/v2/addComment`
+
+Adds a comment to an existing track, on behalf of the authenticated user. JSON payload (both fields are required, no other field is accepted):
+
+- `pId` (string): id of the post (track) to comment.
+- `text` (string): text of the comment, 5000 characters maximum. May include mentions, cf "syntax of a mention" in [API.md](./API.md).
+
+```sh
+curl -X POST https://openwhyd.org/api/v2/addComment \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{ "pId": "<post id>", "text": "Great track!" }'
+```
+
+Responses:
+
+- `200`: the created comment, i.e. `{ _id, uId, uNm, pId, text }`.
+- `400`: invalid payload, e.g. missing field, invalid `pId`, or text too long.
+- `401`: missing or invalid access token.
+- `403`: the access token lacks the `comments:write` scope.
+- `404`: post not found.
+- `429`: more than 6 requests in a minute (the `Retry-After` header tells how many seconds to wait), or less than 2 seconds after the user's previous comment on the same track.
+
+Errors are returned as `{ "error": "<message>" }`.
 
 ## Chosen approach and alternatives considered
 
@@ -20,11 +52,11 @@ Steps for an Openwhyd admin (Auth0 dashboard):
 1. _Applications > Create Application_, type **Native**. Name it after the 3rd-party app.
 2. Set **Allowed Callback URLs** / **Allowed Logout URLs** to the app's custom scheme or app link, e.g. `com.example.app://openwhyd.eu.auth0.com/android/com.example.app/callback`.
 3. Under _Credentials_, keep the _Token Endpoint Authentication Method_ at `None` (public client, no secret is shared).
-4. Under _APIs_, define the `post:track` scope on Openwhyd API v2 (audience `https://openwhyd.org/api/v2/`) and authorize it for this application.
+4. Under _APIs_, define the `post:track` and `comments:write` scopes on Openwhyd API v2 (audience `https://openwhyd.org/api/v2/`) and authorize the ones needed by this application.
 5. Enable _Refresh Token Rotation_ and `offline_access`, so the app can keep users logged in.
 6. Share with the developer: Auth0 domain, client ID, and API audience (no secret).
 
-The app then runs the standard flow (e.g. with Auth0.Android / Auth0.swift / AppAuth): `GET /authorize?response_type=code&client_id=…&redirect_uri=…&audience=<API audience>&scope=openid profile offline_access post:track&code_challenge=…&code_challenge_method=S256`, followed by `POST /oauth/token`. The access token is then sent to `/api/v2/*`.
+The app then runs the standard flow (e.g. with Auth0.Android / Auth0.swift / AppAuth): `GET /authorize?response_type=code&client_id=…&redirect_uri=…&audience=<API audience>&scope=openid profile offline_access post:track comments:write&code_challenge=…&code_challenge_method=S256`, followed by `POST /oauth/token`. The access token is then sent to `/api/v2/*`.
 
 Server-side work: add more `/api/v2/*` endpoints (e.g. delete track, list own tracks, edit profile), reusing `getUserFromAuthorizationHeader` with the appropriate required scope.
 
@@ -35,7 +67,7 @@ Notes:
 - New users need to signup via openwhyd.org.
 - In order to fix "no connections enabled for the client" error, we had to "promote user connection to domain Level".
 - In order to fix "userinfo audience is not allowed for this client" error, we had to tick "Allow this application to identify the user".
-- The token resulting from authentication can only be used for V2 API endpoint (e.g. `post:track`). Read-only requests can be made to the [Data export API](./API.md), using the provided user `id`.
+- The token resulting from authentication can only be used for V2 API endpoint (e.g. `post:track`, `comments:write`). Read-only requests can be made to the [Data export API](./API.md), using the provided user `id`.
 
 ### Option B (not chosen) — Shared client ID (no per-app registration)
 

@@ -571,7 +571,7 @@ _Parameters:_
 
 - **action**="`addComment`"
 - **pId** : (string) id of the post to comment
-- **text**: (string) text of the comment (may include mentions, cf "syntax of a mention", below)
+- **text**: (string) text of the comment (5000 characters maximum, may include mentions, cf "syntax of a mention", below)
 
 Return: (JSON)
 
