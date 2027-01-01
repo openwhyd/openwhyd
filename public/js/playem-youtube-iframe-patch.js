@@ -264,6 +264,10 @@ function YoutubeIframePlayer() {
         // this player already notified playemjs that its api is ready,
         // and events from a player that is not in use anymore are irrelevant
         if (evt === 'onApiReady' || that.active !== that[kind]) return;
+        if (evt === 'onPlaying' && kind === 'remote' && that.resumeAt) {
+          that.remote.setTrackPosition(that.resumeAt);
+          that.resumeAt = null;
+        }
         if (evt === 'onError') that.handleError(kind, error);
         else if (evt === 'onTrackInfo')
           that.safeClientCall(evt, playerOrTrackInfo);
@@ -283,7 +287,9 @@ function YoutubeIframePlayer() {
       console.warn(
         `YouTube error ${error.code} (${error.message}) on video ${videoId} from ${error.via} => retrying from ${IFRAME_HOST}`,
       );
+      const resumeAt = this.lastPosition; // reset by play()
       this.playRemote(videoId);
+      this.resumeAt = resumeAt; // don't restart the track from the beginning
     } else {
       this.safeClientCall('onError', this, error);
     }
@@ -306,6 +312,8 @@ function YoutubeIframePlayer() {
 
   Player.prototype.play = function (id) {
     this.stop();
+    this.lastPosition = null;
+    this.resumeAt = null;
     if (this.direct.isReady) {
       this.active = this.direct;
       this.direct.play(id);
@@ -321,17 +329,27 @@ function YoutubeIframePlayer() {
     this.active = null;
   };
 
-  [
-    'pause',
-    'resume',
-    'getTrackPosition',
-    'setTrackPosition',
-    'setVolume',
-  ].forEach(function (fctName) {
+  ['pause', 'resume', 'setVolume'].forEach(function (fctName) {
     Player.prototype[fctName] = function () {
       if (this.active) this.active[fctName].apply(this.active, arguments);
     };
   });
+
+  Player.prototype.getTrackPosition = function (callback) {
+    if (!this.active) return;
+    this.active.getTrackPosition((pos) => {
+      this.lastPosition = pos;
+      if (callback) callback(pos);
+    });
+  };
+
+  Player.prototype.setTrackPosition = function (pos) {
+    this.lastPosition = pos;
+    if (this.resumeAt) this.resumeAt = pos; // the fallback is still loading
+    // allowSeekAhead is required to seek to a part that is not buffered yet
+    if (this.active === this.direct) this.direct.player.seekTo?.(pos, true);
+    else if (this.active) this.active.setTrackPosition(pos);
+  };
 
   Player.prototype.fetchMetadata = YoutubePlayer.prototype.fetchMetadata;
   Player.prototype.searchTracks = YoutubePlayer.prototype.searchTracks;
@@ -430,3 +448,6 @@ function YoutubeIframePlayer() {
   YoutubeIframePlayer.prototype.fetchMetadata = fetchMetadata;
   YoutubeIframePlayer.prototype.searchTracks = searchTracksViaOEmbed;
 })();
+
+// allows unit tests to load this file from Node.js
+if (typeof module !== 'undefined') module.exports = YoutubeIframePlayer;
