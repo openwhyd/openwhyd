@@ -171,6 +171,27 @@ describe('bookmarklet', () => {
     assert.equal(track.sourceId, playerId);
   });
 
+  for (const scheme of ['javascript', 'data', 'vbscript', 'JavaScript']) {
+    it(`should ignore links that start with "${scheme}:"`, async () => {
+      const window = makeWindow({
+        elementsByTagName: {
+          a: [{ href: `${scheme}:dummy`, textContent: 'dummy link' }],
+        },
+      });
+      const detectedUrls = [];
+      await detectTracksAsPromise({
+        window,
+        urlDetectors: [
+          (url, callback) => {
+            detectedUrls.push(url);
+            callback();
+          },
+        ],
+      });
+      assert.deepEqual(detectedUrls, []);
+    });
+  }
+
   it(`should return a track with metadata from a page that lists a SoundCloud track as a link`, async () => {
     const SOUNDCLOUD_TRACK = {
       title: 'thievery corporation - meu destino (my destiny)',
