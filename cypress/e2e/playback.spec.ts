@@ -129,6 +129,13 @@ context('Playback', () => {
 
       cy.get('@stop').should('have.been.calledOnce'); // never called if the player loops
       cy.get('@onError').should('have.been.calledTwice');
+      cy.get('#btnPlay').should('not.have.class', 'playing');
+
+      // should try all the tracks again when the user clicks on the play button
+      cy.get('#btnPlay').click();
+      cy.get('@stop').should('have.been.calledTwice');
+      cy.get('@onError').should('have.callCount', 4);
+      cy.get('#btnPlay').should('not.have.class', 'playing');
     });
   });
 });
