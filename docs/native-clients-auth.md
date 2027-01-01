@@ -32,10 +32,14 @@ When a request fails, endpoints respond with a JSON body: `{ "error": "<message>
 
 Posts a track on the profile of the authenticated user. JSON payload (no other field is accepted):
 
-- `url` (string, required): URL of a YouTube video.
+- `url` (string, required): URL of a track, from one of these sources:
+  - YouTube, e.g. `https://www.youtube.com/watch?v=<id>` or `https://youtu.be/<id>`
+  - SoundCloud, e.g. `https://soundcloud.com/<artist>/<track>`. Artist pages, playlists, private links and short links (`https://on.soundcloud.com/...`, as shared by the mobile app) are not accepted: follow the redirection of short links, and send the resulting URL.
+  - Vimeo, e.g. `https://vimeo.com/<id>`. Unlisted videos can't be played on Openwhyd.
+  - Dailymotion, e.g. `https://www.dailymotion.com/video/<id>` or `https://dai.ly/<id>`. These tracks can be posted, but not played on Openwhyd for now: our player still relies on Flash. Their page links to the video on Dailymotion.
 - `title` (string, required): 200 characters maximum.
 - `description` (string): 5000 characters maximum.
-- `thumbnail` (string): URL of an image, starting with `https://`.
+- `thumbnail` (string): URL of an image, starting with `https://`. If not provided, a generic image is displayed.
 - `toPlaylistId` (number): id of one of the user's playlists.
 
 Responds with `{ url }`, i.e. the page of the track on Openwhyd, or with one of the [errors](#errors) above.
