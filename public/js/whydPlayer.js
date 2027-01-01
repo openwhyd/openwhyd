@@ -621,6 +621,17 @@ function WhydPlayer() {
       defaultDefaultParams,
     );
 
+  // skip MP3 files that can't be loaded (e.g. 404), without waiting for the timeout
+  const mp3Player = players.fi;
+  mp3Player.soundOptions.onload = function (success) {
+    if (success || mp3Player.widget !== this) return;
+    if (!currentTrack || currentTrack.player !== mp3Player) return;
+    window.playem.emit('onError', {
+      code: 'load_error',
+      source: mp3Player.label,
+    });
+  };
+
   // http://stackoverflow.com/questions/2450954/how-to-randomize-a-javascript-array
   function shuffleArray(array) {
     let currentIndex = array.length,
