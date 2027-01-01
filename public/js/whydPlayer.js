@@ -350,6 +350,7 @@ function WhydPlayer() {
   }
 
   function playTrack(index) {
+    failedTracks.clear();
     window.playem.play(index);
   }
 
@@ -390,6 +391,11 @@ function WhydPlayer() {
     }
   }
 
+  // tracks that failed since the last playback request or progress,
+  // to stop instead of looping endlessly when no track of the queue can be played
+  const failedTracks = new Set();
+  const getTrackKey = (track) => track.trackId || track.url;
+
   // handlers for events coming from Playem
   const playemEventHandlers = {
     onError: function (e) {
@@ -422,8 +428,16 @@ function WhydPlayer() {
         err: e || {}, // TODO: check that format is correct
       };
       logTrackPlay();
-      if (window.playem.getQueue().length > 1) window.playem.next();
-      else window.playem.stop();
+      failedTracks.add(getTrackKey(currentTrack));
+      const queue = window.playem.getQueue();
+      const canPlayAnother = queue.some(
+        (track) => !failedTracks.has(getTrackKey(track)),
+      );
+      if (queue.length > 1 && canPlayAnother) window.playem.next();
+      else {
+        window.playem.stop();
+        playemEventHandlers.onPause(); // stop() does not update the UI
+      }
     },
     onReady: function () {
       // hide the player after init
@@ -497,6 +511,7 @@ function WhydPlayer() {
       }
     },
     onTrackInfo: function (info) {
+      if (info.trackPosition > 0) failedTracks.clear();
       setProgress(Number(info.trackPosition) / Number(info.trackDuration));
     },
   };
@@ -613,13 +628,27 @@ function WhydPlayer() {
       fi: 'AudioFilePlayer',
       sp: 'SpotifyPlayer',
     },
-    players = [];
+    /** @type {Record<string, any>} */
+    players = {};
 
   for (const prefix in PLAYERS)
     players[prefix] = window.playem.addPlayer(
       window[PLAYERS[prefix]],
       defaultDefaultParams,
     );
+
+  // skip MP3 files that can't be loaded (e.g. 404), without waiting for the timeout
+  const mp3Player = players.fi;
+  mp3Player.soundOptions.onload = function (success) {
+    if (success || mp3Player.widget !== this) return;
+    // ignore the previous track, if the next one was requested but is not loading yet
+    if (mp3Player.embedVars.trackId !== currentTrack?.trackId) return;
+    // this handler also cancels the timeout, and ignores errors if another player is active
+    mp3Player.eventHandlers.onError(mp3Player, {
+      code: 'load_error',
+      source: 'AudioFilePlayer',
+    });
+  };
 
   // http://stackoverflow.com/questions/2450954/how-to-randomize-a-javascript-array
   function shuffleArray(array) {
@@ -691,12 +720,16 @@ function WhydPlayer() {
     playPause: () => {
       if (!currentTrack) this.playAll();
       else if (isPlaying) this.pause();
-      else window.playem.resume();
+      else if (failedTracks.has(getTrackKey(currentTrack))) {
+        playTrack(null); // nothing to resume => try the current track again
+      } else window.playem.resume();
     },
     next: function () {
+      failedTracks.clear();
       window.playem.next();
     },
     prev: function () {
+      failedTracks.clear();
       window.playem.prev();
     },
     playAll: (postNode) => {
