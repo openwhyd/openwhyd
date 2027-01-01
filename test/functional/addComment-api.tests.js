@@ -2,9 +2,9 @@
 
 const express = require('express');
 const request = require('supertest');
-const crypto = require('crypto');
-const http = require('http');
-const assert = require('assert');
+const crypto = require('node:crypto');
+const http = require('node:http');
+const assert = require('node:assert');
 
 const { injectOpenwhydAPIV2 } = require('../../app/api-v2/OpenwhydApiV2.js');
 const {
