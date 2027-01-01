@@ -16,6 +16,17 @@ const activityModel = require('../models/activity.js');
 const notifModel = require('../models/notif.js');
 const { fetchUserNameById } = require('./user.js');
 const assert = require('node:assert');
+const { inspect } = require('node:util');
+
+/**
+ * Log on a single line, because each line written to stderr can trigger a notification.
+ * @param {string} context
+ * @param {unknown} error
+ */
+function logError(context, error) {
+  const details = inspect(error).replace(/\s+/g, ' ').slice(0, 1000);
+  console.error(`[post] ${context} ERROR: ${details}`);
+}
 
 const NB_POSTS = process.appParams?.nbPostsPerNewsfeedPage;
 const MAX_NB_POSTS = 200;
@@ -195,7 +206,7 @@ exports.fetchPostById = function (pId, handler) {
   mongodb.collections['post'].findOne({ _id: ObjectId('' + pId) }).then(
     (res) => handler(res),
     (err) => {
-      console.trace('fetchPostsById', err);
+      logError(`fetchPostById, pId: ${pId}`, err);
       handler();
     },
   );
@@ -269,7 +280,7 @@ exports.savePost = function (postObj, handler) {
   const pId = postObj._id;
   async function whenDone(error, result) {
     if (error || !result) {
-      console.error('post.savePost() error: ', error);
+      logError(`savePost, uId: ${postObj.uId}, eId: ${postObj.eId}`, error);
       handler();
     } else {
       console.log('savePost::whenDone', { result });
