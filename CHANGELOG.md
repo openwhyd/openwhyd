@@ -1,3 +1,10 @@
+## [1.71.1](https://github.com/openwhyd/openwhyd/compare/v1.71.0...v1.71.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **player:** skip Jamendo tracks that can't be loaded, without waiting for the timeout ([#1059](https://github.com/openwhyd/openwhyd/issues/1059)) ([86e3c37](https://github.com/openwhyd/openwhyd/commit/86e3c3723a25de380cea81b188945fd50bd486b0))
+
 # [1.71.0](https://github.com/openwhyd/openwhyd/compare/v1.70.9...v1.71.0) (2027-01-01)
 
 
