@@ -882,22 +882,20 @@ exports.renameUser = async function (features, uid, name, callback) {
  * Callers must handle the rejection of the returned promise: `cb` is not called if the query fails.
  */
 exports.fetchUserFields = async function (subList, attrToCopy, cb) {
-  const uidList = [];
-  if (subList) for (const i in subList) uidList.push(subList[i].id);
-  if (uidList.length) {
-    const attrSet = snip.arrayToSet(attrToCopy, 1);
-    const userList = await exports.fetchMulti(
-      { _id: { $in: uidList } },
-      { fields: attrSet },
-    );
-    const uidSet = {};
-    for (const user of userList) uidSet['' + user._id] = user;
-    for (const i in subList)
-      for (const j in attrToCopy)
-        if (subList[i] && uidSet[subList[i].id])
-          subList[i][attrToCopy[j]] = uidSet[subList[i].id][attrToCopy[j]];
-    cb?.(subList);
-  } else cb?.();
+  if (!subList?.length) {
+    cb?.();
+    return;
+  }
+  const userList = await exports.fetchMulti(
+    { _id: { $in: subList.map(({ id }) => id) } },
+    { fields: snip.arrayToSet(attrToCopy, 1) },
+  );
+  const userById = new Map(userList.map((user) => ['' + user._id, user]));
+  for (const sub of subList) {
+    const user = userById.get('' + sub.id);
+    if (user) for (const attr of attrToCopy) sub[attr] = user[attr];
+  }
+  cb?.(subList);
 };
 
 exports.fetchUserBios = function (subList, cb) {
