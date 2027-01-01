@@ -10,7 +10,7 @@ const map = makeMapWith(renderDate, function mapTemplate() {
   const failed = this.err ? 1 : 0;
   const val = { total: 1, total_err: failed };
   const getPlayerId = (eId) => (/^\/(\w\w)\//.exec(eId) || [])[1];
-  const isUrl = (eId) => eId.substr(0, 8).indexOf('//') !== -1;
+  const isUrl = (eId) => eId.substr(0, 8).includes('//');
   const playerId = getPlayerId(this.eId) || (isUrl(this.eId) ? 'fi' : 'xx');
   val[playerId] = 1;
   val[playerId + '_err'] = failed;

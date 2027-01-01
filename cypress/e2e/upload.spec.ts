@@ -26,7 +26,7 @@ context('upload', () => {
     let defaultImageBody;
     cy.request(`/images/blank_user.gif`).then((response) => {
       defaultImageBody = response.body;
-      cy.request(`/img/u/${userId}?_t=${new Date().getTime()}`)
+      cy.request(`/img/u/${userId}?_t=${Date.now()}`)
         .its('body.length')
         .should('equal', defaultImageBody.length);
     });
@@ -44,7 +44,7 @@ context('upload', () => {
 
     // check that the user's profile image was updated
     repeatRequest({
-      url: `/img/u/${userId}?_t=${new Date().getTime() + 1}`, // note: we increase the timestamp to prevent cache from returning the previous response
+      url: `/img/u/${userId}?_t=${Date.now() + 1}`, // note: we increase the timestamp to prevent cache from returning the previous response
       until: (resp) => resp.body.length !== defaultImageBody.length,
     });
     imageShouldMeasure(`/img/u/${userId}`, 180, 180);
@@ -99,7 +99,7 @@ context('upload', () => {
     let customImageLength;
     cy.request(`/images/blank_user.gif`).then(({ body: defaultImage }) =>
       repeatRequest({
-        url: `/img/u/${userId}?_t=${new Date().getTime()}`,
+        url: `/img/u/${userId}?_t=${Date.now()}`,
         until: (resp) => {
           customImageLength = resp.body.length;
           return resp.body.length !== defaultImage.length;
@@ -118,7 +118,7 @@ context('upload', () => {
     cy.get('#dlgEditProfile').should('not.exist');
 
     // then their profile image should not have changed
-    cy.request(`/img/u/${userId}?_t=${new Date().getTime() + 1}`)
+    cy.request(`/img/u/${userId}?_t=${Date.now() + 1}`)
       .its('body.length')
       .should((length) => expect(length).to.equal(customImageLength));
   });
@@ -178,7 +178,7 @@ context('upload', () => {
 
     // then their profile image should be the valid one
     repeatRequest({
-      url: `/img/u/${userId}?_t=${new Date().getTime()}`,
+      url: `/img/u/${userId}?_t=${Date.now()}`,
       until: (resp) => resp.body.length !== defaultImageLength,
     });
   });

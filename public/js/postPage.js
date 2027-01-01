@@ -105,9 +105,9 @@ const postPage = {
           '/sddefault.jpg';
       } else if (this.eId.substring(1, 3) == 'sc') {
         img = img.replace('-large', '-t500x500');
-      } else if (this.eId.indexOf('/dz/') == 0)
+      } else if (this.eId.startsWith('/dz/'))
         img = img.replace(/\/image$/, '/image?size=480x640');
-      else if (this.eId.indexOf('/ja/') == 0)
+      else if (this.eId.startsWith('/ja/'))
         img = img.replace(/\/covers\/1\.200\.jpg$/, '/covers/1.600.jpg');
       const i = new Image();
       i.onload = function () {

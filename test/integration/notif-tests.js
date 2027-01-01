@@ -227,8 +227,8 @@ describe('notifications', function () {
     assert.strictEqual(n.type, 'Snt');
     assert.strictEqual(n.lastAuthor.id, p.uId);
     assert.strictEqual(n.img, n.track.img);
-    assert(n.track.img.indexOf(p.pId) > -1, 'track.img should include the pId');
-    assert(n.href.indexOf(p.pId) > -1, 'href should include the pId');
+    assert(n.track.img.includes(p.pId), 'track.img should include the pId');
+    assert(n.href.includes(p.pId), 'href should include the pId');
     // TODO: also test sending to several users at once
   });
 
@@ -252,11 +252,8 @@ describe('notifications', function () {
     assert.strictEqual(n.type, 'Snp');
     assert.strictEqual(n.lastAuthor.id, p.uId);
     assert.strictEqual(n.img, n.track.img);
-    assert(
-      n.track.img.indexOf(p.plId) > -1,
-      'track.img should include the plId',
-    );
-    assert(n.href.indexOf(plUri) > -1, 'href should include the plUri');
+    assert(n.track.img.includes(p.plId), 'track.img should include the plId');
+    assert(n.href.includes(plUri), 'href should include the plUri');
   });
 });
 

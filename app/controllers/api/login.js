@@ -62,7 +62,7 @@ exports.handleRequest = function (request, form, response, ignorePassword) {
   } else if (form.email) {
     form.email = emailModel.normalize(form.email);
 
-    userModel[form.email.indexOf('@') > -1 ? 'fetchByEmail' : 'fetchByHandle'](
+    userModel[form.email.includes('@') ? 'fetchByEmail' : 'fetchByHandle'](
       form.email,
       function (dbUser) {
         if (

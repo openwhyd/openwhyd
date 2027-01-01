@@ -75,7 +75,7 @@ function updateNotif(q, p, cb) {
   q = q || {};
   p = p || {};
   p.$set = p.$set || {};
-  p.$set.t = Math.round(new Date().getTime() / 1000);
+  p.$set.t = Math.round(Date.now() / 1000);
   const to = detectTo(p);
   db['notif']
     .updateOne(q, p, { upsert: true })
@@ -90,7 +90,7 @@ function updateNotif(q, p, cb) {
 
 function insertNotif(to, p, cb) {
   p = p || {};
-  p.t = Math.round(new Date().getTime() / 1000);
+  p.t = Math.round(Date.now() / 1000);
   p.uId = to.splice ? to : ['' + to];
   db['notif']
     .insertOne(p)
@@ -109,7 +109,7 @@ function insertNotif(to, p, cb) {
 
 function pushNotif(to, q, set, push, cb) {
   set = set || {};
-  set.t = Math.round(new Date().getTime() / 1000);
+  set.t = Math.round(Date.now() / 1000);
   if (!(push || {}).uId) set.uId = ['' + to];
   const p = { $set: set };
   if (push) p.$push = push;
@@ -272,7 +272,7 @@ exports.getUserNotifs = async function (uid, handler) {
 
 exports.html = function (uId, html, href, img) {
   db['notif'].insertOne({
-    t: Math.round(new Date().getTime() / 1000),
+    t: Math.round(Date.now() / 1000),
     uId: [uId],
     html: html,
     href: href,
@@ -301,7 +301,7 @@ exports.love = async function (loverUid, post, callback) {
         $set: {
           eId: post.eId,
           name: post.name,
-          t: Math.round(new Date().getTime() / 1000),
+          t: Math.round(Date.now() / 1000),
           uIdLast: loverUid, // last lover of this post
           uId: [post.uId],
         },
@@ -383,7 +383,7 @@ exports.repost = async function (reposterUid, post) {
       $set: {
         eId: post.eId,
         name: post.name,
-        t: Math.round(new Date().getTime() / 1000),
+        t: Math.round(Date.now() / 1000),
         uIdLast: reposterUid, // last reposter of this post
         uId: [post.uId],
       },
@@ -422,7 +422,7 @@ exports.subscribedToUser = async function (senderId, favoritedId, cb) {
         $set: {
           eId: '/u/' + sender.id,
           name: sender.name,
-          t: Math.round(new Date().getTime() / 1000),
+          t: Math.round(Date.now() / 1000),
         },
         $push: { uId: favoritedId },
       },

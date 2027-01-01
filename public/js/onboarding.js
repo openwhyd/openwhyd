@@ -60,7 +60,7 @@
   $('li.instr').hide();
   const b = ['Opera', 'MSIE 8.', 'MSIE', 'Chrome', 'Safari', 'Firefox'];
   for (const i in b)
-    if (navigator.userAgent.indexOf(b[i]) != -1) {
+    if (navigator.userAgent.includes(b[i])) {
       $('.instr.' + b[i].toLowerCase().replace(/[^a-z0-9]+/g, '')).show();
       $('.browserIcon').attr('class', 'browserIcon ' + b[i].toLowerCase());
       break;

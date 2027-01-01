@@ -157,7 +157,7 @@ exports.controller = async function (request, reqParams, response) {
     response.temporaryRedirect(path, paramsObj);
   }
 
-  if (path == '/' || request.url.indexOf('/stream') > -1) {
+  if (path == '/' || request.url.includes('/stream')) {
     if (reqParams.id && reqParams.format == 'json') {
       if (!mongodb.isObjectId(reqParams.id))
         return render({ errorCode: 'USER_NOT_FOUND' });

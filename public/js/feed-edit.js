@@ -5,7 +5,7 @@
   const $playlistNameSubmit = $('#playlistNameSubmit');
   let currentPlaylistName = $playlistNameField.val();
 
-  const isNewPlaylist = window.location.href.indexOf('/playlist/create') != -1;
+  const isNewPlaylist = window.location.href.includes('/playlist/create');
   if (isNewPlaylist) {
     $playlistNameField.focus();
     $playlistNameSubmit.show();

@@ -10,7 +10,7 @@ if (document.getElementById('q').value.replace(/ /g, '')) {
   };
 
   $('#tabSelector a').on('click', selectTab);
-  if (window.location.href.indexOf('tab=') != -1) {
+  if (window.location.href.includes('tab=')) {
     const tab = (window.location.href.split('tab=').pop() || '').split('&')[0];
     if (tab) $('#tab_' + tab).each(selectTab);
   }

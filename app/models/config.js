@@ -46,7 +46,7 @@ const PLAYERS = {
     urlPrefix: '//soundcloud.com/',
     extractId: function (url) {
       return (
-        (url.indexOf('soundcloud.com/player') != -1
+        (url.includes('soundcloud.com/player')
           ? (url.match(/url=([^&]*)/) || []).pop()
           : null) ||
         (

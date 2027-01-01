@@ -100,7 +100,7 @@ exports.makeAnalyticsHeading = function (user) {
   // only render opengraph preferences (in order to avoid rendering a date object for nextEmail/nextEN)
   const userPrefs = {};
   for (const i in (user || {}).pref)
-    if (i.indexOf('og') == 0) userPrefs[i] = user.pref[i];
+    if (i.startsWith('og')) userPrefs[i] = user.pref[i];
   return [
     ...errorTracking.split('\n'), // --> https://app.datadoghq.com/rum
     '<script>',
@@ -215,10 +215,9 @@ exports.renderWhydFrame = function (html, params) {
 
   const jsIncludes = [];
   for (const i in params.js) {
-    const src =
-      params.js[i].indexOf('//') > -1
-        ? params.js[i]
-        : render.urlPrefix + '/js/' + params.js[i] + includeSuffix;
+    const src = params.js[i].includes('//')
+      ? params.js[i]
+      : render.urlPrefix + '/js/' + params.js[i] + includeSuffix;
     jsIncludes.push(
       '    <script src="' +
         src +

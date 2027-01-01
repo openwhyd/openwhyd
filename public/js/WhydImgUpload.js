@@ -78,8 +78,8 @@ window.WhydImgUpload = function (options) {
 
   function parseUploadResponse(data) {
     if (typeof data != 'string') return data;
-    if (data.indexOf('{') == -1)
-      return data.toLowerCase().indexOf('too large') != -1
+    if (!data.includes('{'))
+      return data.toLowerCase().includes('too large')
         ? { error: 'Your file is too large. Please resize it and try again.' }
         : {};
     return JSON.parse(

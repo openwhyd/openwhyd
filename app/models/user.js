@@ -139,7 +139,7 @@ const TESTING_DIGEST = process.appParams?.digestImmediate;
     const end = line.search(/[\t/]/);
     if (end > -1) {
       const handle = line.substr(0, end);
-      if (handle.indexOf('{') == -1) {
+      if (!handle.includes('{')) {
         USERNAME_RESERVED[handle] = true;
       }
     }
@@ -149,7 +149,7 @@ const TESTING_DIGEST = process.appParams?.digestImmediate;
 (function parseHandlesFromTextFile(fileName) {
   snip.forEachFileLine(fileName, function (line) {
     if (typeof line != 'string') return;
-    if (!line.length || line[0] == '#') return;
+    if (!line.length || line.startsWith('#')) return;
     USERNAME_RESERVED[line] = true;
   });
 })('config/reservedwords.txt');
@@ -682,7 +682,7 @@ function msToDigestTimestamp(date) {
 exports.getEmailNotifsFreq = function (user) {
   let freq = -1; // daily (by default)
   for (const i in user.pref)
-    if (i.indexOf('em') == 0) freq = Math.max(freq, user.pref[i]);
+    if (i.startsWith('em')) freq = Math.max(freq, user.pref[i]);
   return freq;
 };
 
@@ -716,12 +716,12 @@ exports.setPref = function (uId, pref, handler) {
         // only clean provided pref values
         cleanPref['pref.' + i] =
           typeof defaultPref[i] == 'boolean' ? !!pref[i] : pref[i]; // type each value accordingly to defaults
-        if (i.indexOf('em') == 0)
+        if (i.startsWith('em'))
           // enabled email notification => set next notification date
           emailFreq = Math.max(emailFreq, parseInt('' + pref[i]));
       }
     if (emailFreq > 0) {
-      const now = new Date().getTime();
+      const now = Date.now();
       cleanPref['pref.prevEN'] = msToDigestTimestamp(now);
       cleanPref['pref.nextEN'] = msToDigestTimestamp(
         now + daysToMillisecs(emailFreq),

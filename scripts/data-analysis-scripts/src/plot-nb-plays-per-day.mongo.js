@@ -8,7 +8,7 @@ const OUTPUT_COLLECTION = 'plot-nb-plays-per-day';
 const map = makeMapWith(renderDate, function mapTemplate() {
   const val = { total: 1 };
   const getPlayerId = (eId) => (/^\/(\w\w)\//.exec(eId) || [])[1];
-  const isUrl = (eId) => eId.substr(0, 8).indexOf('//') !== -1;
+  const isUrl = (eId) => eId.substr(0, 8).includes('//');
   const playerId = getPlayerId(this.eId) || (isUrl(this.eId) ? 'fi' : 'xx');
   val[playerId] = 1;
   emit(renderDate(this._id.getTimestamp()), val);

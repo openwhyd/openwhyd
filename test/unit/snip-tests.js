@@ -47,7 +47,7 @@ describe('snip.js', function () {
       const measure = (fct) => {
         const t0 = new Date();
         fct();
-        return new Date() - t0;
+        return Date.now() - t0;
       };
       const baseline = 10000;
       const scaleFactor = 20;

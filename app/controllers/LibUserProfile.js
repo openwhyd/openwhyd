@@ -35,7 +35,7 @@ function fetchActivity(options, cb) {
       for (const i in activities)
         if (activities[i]) {
           activities[i].ago = uiSnippets.renderTimestamp(
-            new Date() - activities[i]._id.getTimestamp(),
+            Date.now() - activities[i]._id.getTimestamp(),
           );
           if (activities[i].like)
             postsToPopulate.push(mongodb.ObjectId('' + activities[i].like.pId));
@@ -185,7 +185,7 @@ exports.fetchAndRender = function (options, callback) {
             }
             for (const i in options.showActivity.items)
               options.showActivity.items[i].ago = uiSnippets.renderTimestamp(
-                new Date() - options.showActivity.items[i]._id.getTimestamp(),
+                Date.now() - options.showActivity.items[i]._id.getTimestamp(),
               );
             callback(null, []);
           },

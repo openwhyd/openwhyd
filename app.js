@@ -247,7 +247,7 @@ async function main() {
       const flag = process.argv[i];
       const flagFct = FLAGS[flag];
       if (flagFct) flagFct();
-      else if (flag.indexOf('--') == 0)
+      else if (flag.startsWith('--'))
         params[flag.substring(2)] = process.argv[++i];
     }
   }

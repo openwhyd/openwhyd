@@ -38,7 +38,7 @@ window.$ =
     let _getJSON_counter = 0;
     return {
       getJSON: function (url, cb) {
-        if (url[0] == '/' || url.indexOf('=?') == -1)
+        if (url[0] == '/' || !url.includes('=?'))
           // local request
           loadJSON(url, cb);
         else {

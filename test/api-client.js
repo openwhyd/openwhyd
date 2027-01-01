@@ -58,10 +58,7 @@ exports.logout = function logout(jar, callback) {
   exports.get(jar, `/login?action=logout&ajax=1`, function (error, res) {
     assert.ifError(error);
     assert.equal(res.response.statusCode, 200);
-    callback(
-      error,
-      Object.assign({}, res, { jar: extractCookieJar(res.response) }),
-    );
+    callback(error, { ...res, jar: extractCookieJar(res.response) });
   });
 };
 
@@ -73,7 +70,7 @@ exports.loginAs = function loginAs(user, callback) {
     assert.equal(res.response.statusCode, 200); // TODO: pass error to callback
     const jar = extractCookieJar(res.response);
     const loggedIn = !!jar.getCookieString(URL_PREFIX);
-    callback(error, Object.assign({}, res, { jar, loggedIn }));
+    callback(error, { ...res, jar, loggedIn });
   });
 };
 
@@ -91,13 +88,11 @@ exports.signupAs = async function signupAs(user, callback) {
     {
       url: `${URL_PREFIX}/register`,
       json: true,
-      body: Object.assign(
-        {
-          ajax: 1,
-          sTk,
-        },
-        user,
-      ),
+      body: {
+        ajax: 1,
+        sTk,
+        ...user,
+      },
     },
     function (error, response, body) {
       assert.ifError(error); // TODO: pass error to callback
@@ -192,7 +187,7 @@ exports.addPost = async function (jar, reqBody) {
         jar,
         url: `${URL_PREFIX}/api/post`,
         json: true,
-        body: Object.assign({ action: 'insert' }, reqBody),
+        body: { action: 'insert', ...reqBody },
       },
       function (error, resp, resBody) {
         if (error) reject(error);
@@ -215,7 +210,7 @@ exports.addComment = function (jar, body, callback) {
       jar,
       url: `${URL_PREFIX}/api/post`,
       json: true,
-      body: Object.assign({ action: 'addComment' }, body),
+      body: { action: 'addComment', ...body },
     },
     function (error, response, body) {
       assert.ifError(error);
@@ -233,7 +228,7 @@ exports.deletePost = async function (jar, postId) {
         jar,
         url: `${URL_PREFIX}/api/post`,
         json: true,
-        body: Object.assign({ action: 'delete' }, { _id: postId }),
+        body: { action: 'delete', _id: postId },
       },
       function (error, response, body) {
         if (error) reject(error);

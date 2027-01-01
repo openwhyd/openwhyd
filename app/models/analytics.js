@@ -36,7 +36,7 @@ exports.addPlay = (function () {
       cleanObj.eId = cleanObj.eId.split('#')[0];
       //console.log(("addPlay: " + JSON.stringify(cleanObj)).cyan);
       //mongodb.collections["playlog"].insertOne(cleanObj, {w:0});
-      cleanObj._t = new Date().getTime();
+      cleanObj._t = Date.now();
       playlogStream.write(JSON.stringify(cleanObj) + '\n');
     } catch (e) {
       console.error(e.stack);

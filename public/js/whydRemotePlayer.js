@@ -10,7 +10,7 @@
   const wlh = window.location.href;
   // ORIGIN should match the domain on which openwhyd is running
   const ORIGIN =
-      wlh.indexOf('http://localhost:') == 0 ||
+      wlh.startsWith('http://localhost:') ||
       /^https?:\/\/(\w+)\.openwhyd\.(\w+)(:8080)?\//.test(wlh)
         ? wlh.substr(0, wlh.indexOf('/', 10))
         : window.location.protocol + '//openwhyd.org', // domain of the iframe's expected host
@@ -61,7 +61,7 @@
     const err = error || {};
     const code =
       err.code && typeof err.code === 'object' ? err.code.data : err.code;
-    post('onError', [player, Object.assign({}, err, { code: code })]);
+    post('onError', [player, { ...err, code: code }]);
   };
   /*
   eventHandlers.onEmbedReady = function(){

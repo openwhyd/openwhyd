@@ -51,10 +51,10 @@ const COLLECTIONS = [
 
 // misc. helpers
 
-const bindCollectionToDB = (db) => (coll) =>
-  Object.assign({}, coll, {
-    coll: db.collection(coll.name),
-  });
+const bindCollectionToDB = (db) => (coll) => ({
+  ...coll,
+  coll: db.collection(coll.name),
+});
 
 // to run a list of functions (promise factories) one after another
 const runSeq = (functions) =>
@@ -117,9 +117,10 @@ const indexMissingObjects = ({ coll, indexName, missingObjectHandler }) =>
 
 const reindexAndDisplay = (collection, indexer = dryRunIndexer) => {
   console.log(`- collection: ${collection.name} ...`);
-  return indexMissingObjects(
-    Object.assign({ missingObjectHandler: indexer }, collection),
-  ).then((diffIndexer) => console.log('  =>', renderResults(diffIndexer)));
+  return indexMissingObjects({
+    missingObjectHandler: indexer,
+    ...collection,
+  }).then((diffIndexer) => console.log('  =>', renderResults(diffIndexer)));
 };
 
 // main script
