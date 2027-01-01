@@ -7,12 +7,12 @@ On openwhyd.org, all authentication is delegated to Auth0. The legacy `POST /log
 ## What already exists
 
 - **Read-only access**: the [Data Export API](./API.md#openwhyd-data-export-api) needs no authentication.
-- **Write access (partial)**: API v2 endpoints (see `app/api-v2/OpenwhydApiV2.js`) require an Auth0 JWT bearer access token with audience `${WHYD_URL_PREFIX}/api/v2/` and the scope of the endpoint. A valid token without that scope receives a 403 response.
+- **Write access (partial)**: API v2 endpoints (see `app/api-v2/endpoints/`) require an Auth0 JWT bearer access token with audience `${WHYD_URL_PREFIX}/api/v2/` and the scope of the endpoint. A valid token without that scope receives a 403 response.
 
-| Endpoint                  | Scope            | Rate limit              |
-| ------------------------- | ---------------- | ----------------------- |
-| `POST /api/v2/postTrack`  | `post:track`     | 1 request / 5 sec / IP  |
-| `POST /api/v2/addComment` | `comments:write` | 6 requests / min / user |
+| Endpoint                  | Scope            | Rate limit               |
+| ------------------------- | ---------------- | ------------------------ |
+| `POST /api/v2/postTrack`  | `post:track`     | 12 requests / min / user |
+| `POST /api/v2/addComment` | `comments:write` | 6 requests / min / user  |
 
 ### Errors
 
@@ -65,7 +65,7 @@ Steps for an Openwhyd admin (Auth0 dashboard):
 
 The app then runs the standard flow (e.g. with Auth0.Android / Auth0.swift / AppAuth): `GET /authorize?response_type=code&client_id=…&redirect_uri=…&audience=<API audience>&scope=openid profile offline_access post:track comments:write&code_challenge=…&code_challenge_method=S256`, followed by `POST /oauth/token`. The access token is then sent to `/api/v2/*`.
 
-Server-side work: add more `/api/v2/*` endpoints (e.g. delete track, list own tracks, edit profile), reusing `getUserFromAuthorizationHeader` with the appropriate required scope.
+Server-side work: add more `/api/v2/*` endpoints (e.g. delete track, list own tracks, edit profile), cf [adding-api-v2-endpoints.md](./adding-api-v2-endpoints.md).
 
 Pros: standard, secure, revocable per app, no credential handling by the app. Cons: one admin action per 3rd-party app; scope of API v2 is currently small.
 

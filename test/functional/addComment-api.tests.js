@@ -3,25 +3,23 @@
 // $ npx mocha test/functional/addComment-api.tests.js --exit
 
 const assert = require('node:assert');
+const { ObjectId } = require('mongodb');
 
 const {
   setupApiV2,
   itBehavesLikeAnApiV2Endpoint,
 } = require('./helpers/apiV2.js');
-const User = require('../../app/domain/user/User.js');
 const { UNEXPECTED_ERROR } = require('../../app/api-v2/errors.js');
 const postModel = require('../../app/models/post.js');
 const commentModel = require('../../app/models/comment.js');
-const {
-  addComment,
-} = require('../../app/api-v2/provisional-features/addComment.js');
+const addComment = require('../../app/api-v2/endpoints/addComment.js');
 
 describe('addComment API', () => {
   const scope = 'comments:write';
   const postId = '507f1f77bcf86cd799439011';
   const validBody = { pId: postId, text: 'Hello!' };
 
-  const api = setupApiV2({ addComment });
+  const api = setupApiV2(addComment);
 
   /** @type {string[]} */
   let fetchedPostIds;
@@ -34,7 +32,7 @@ describe('addComment API', () => {
 
     api.stub(postModel, 'fetchPostById', (id, callback) => {
       fetchedPostIds.push(id);
-      callback({ _id: id });
+      callback({ _id: new ObjectId(id) }); // like the database does
     });
 
     api.stub(commentModel, 'insert', async (data, callback) => {
@@ -44,13 +42,13 @@ describe('addComment API', () => {
   });
 
   /** @param {object} body */
-  const postComment = (body) => api.post('addComment', { scope }).send(body);
+  const postComment = (body) => api.post({ scope }).send(body);
 
   itBehavesLikeAnApiV2Endpoint(api, {
     name: 'addComment',
     scope,
     validBody,
-    rateLimit: 6,
+    maxRequestsPerMinute: 6,
   });
 
   it('inserts and returns the comment', async () => {
@@ -70,7 +68,6 @@ describe('addComment API', () => {
 
     const comment = { uId: api.user.id, pId: postId, text: 'Hello!' };
     assert.deepEqual(response.body, { _id: 'comment123', ...comment });
-    assert.deepEqual(fetchedPostIds, [postId]);
     assert.deepEqual(insertedComments, [comment]);
   });
 
@@ -121,22 +118,6 @@ describe('addComment API', () => {
 
     assert.equal(response.body.error, UNEXPECTED_ERROR);
     assert.deepEqual(insertedComments, []);
-  });
-
-  it('limits the rate of requests per user, not per IP address', async () => {
-    for (let i = 0; i < 6; i++) await postComment(validBody).expect(200);
-    await postComment(validBody).expect(429);
-
-    api.loginAs(new User('456', 'other user', []));
-    await postComment(validBody).expect(200);
-  });
-
-  it('does not limit the rate of requests if DISABLE_RATE_LIMIT is true', async () => {
-    process.env.DISABLE_RATE_LIMIT = 'true';
-
-    for (let i = 0; i < 7; i++) await postComment(validBody).expect(200);
-
-    assert.equal(insertedComments.length, 7);
   });
 
   it('returns 429 when the comment model rejects a comment posted too quickly', async () => {

@@ -5,7 +5,7 @@
  *
  * @example
  * describe('addComment API', () => {
- *   const api = setupApiV2({ addComment });
+ *   const api = setupApiV2(addComment);
  *
  *   beforeEach(() => {
  *     api.stub(commentModel, 'insert', async (data, callback) => callback(data)); // restored after each test
@@ -15,12 +15,12 @@
  *     name: 'addComment',
  *     scope: 'comments:write',
  *     validBody: { pId: '507f1f77bcf86cd799439011', text: 'Hello!' },
- *     rateLimit: 6,
+ *     maxRequestsPerMinute: 6,
  *   });
  *
  *   it('rejects an empty text', async () => {
  *     await api
- *       .post('addComment', { scope: 'comments:write' })
+ *       .post({ scope: 'comments:write' })
  *       .send({ pId: '507f1f77bcf86cd799439011', text: '' })
  *       .expect(400);
  *   });
@@ -45,7 +45,7 @@ const URL_PREFIX = 'http://localhost';
 const KEY_ID = 'test-key';
 
 /** @typedef {{ scope?: string, permissions?: string[], aud?: string, sub?: string, exp?: number }} TokenClaims */
-/** @typedef {Partial<Parameters<typeof injectOpenwhydAPIV2>[2]>} ApiV2Features */
+/** @typedef {import('../../../app/api-v2/types.ts').Endpoint} Endpoint */
 /** @typedef {ReturnType<typeof setupApiV2>} ApiV2 */
 
 /**
@@ -114,9 +114,9 @@ function makeAuthServer() {
 /**
  * To be called from a `describe()` block: registers the hooks that start a new API before
  * each test, for a user who exists, and that restore everything afterwards.
- * @param {ApiV2Features} features - implementation of the endpoints to be tested
+ * @param {Endpoint} endpoint - to be tested
  */
-function setupApiV2(features) {
+function setupApiV2(endpoint) {
   const authServer = makeAuthServer();
   const user = new User('123', 'test user', [{ id: 1, name: 'Chill Vibes' }]);
   /** @type {Array<() => void>} */
@@ -127,21 +127,18 @@ function setupApiV2(features) {
 
   /** @param {string} issuerBaseURL */
   function makeApp(issuerBaseURL) {
-    /** @type {any} */
-    const countedFeatures = { postTrack: async () => ({ url: '' }) };
-    for (const [name, feature] of Object.entries(features)) {
-      countedFeatures[name] = (/** @type {any[]} */ ...args) => {
-        api.featureCalls++;
-        return /** @type {Function} */ (feature)(...args);
-      };
-    }
+    const countedEndpoint = {
+      ...endpoint,
+      handler: (/** @type {any} */ caller, /** @type {any} */ body) => {
+        api.handlerCalls++;
+        return endpoint.handler(caller, body);
+      },
+    };
     const newApp = express();
     newApp.use(express.json());
-    injectOpenwhydAPIV2(
-      newApp,
-      { issuerBaseURL, urlPrefix: URL_PREFIX },
-      countedFeatures,
-    );
+    injectOpenwhydAPIV2(newApp, { issuerBaseURL, urlPrefix: URL_PREFIX }, [
+      countedEndpoint,
+    ]);
     return newApp;
   }
 
@@ -150,16 +147,15 @@ function setupApiV2(features) {
     user,
     /** Number of times that a user was searched in the database, since the beginning of the test. */
     userLookups: 0,
-    /** Number of requests that reached the implementation of an endpoint, since the beginning of the test. */
-    featureCalls: 0,
+    /** Number of requests that reached the handler of the endpoint, since the beginning of the test. */
+    handlerCalls: 0,
 
     /**
-     * Prepare a request to an endpoint. Call `.send(body)` on the result.
-     * @param {string} endpoint - e.g. "addComment"
+     * Prepare a request to the endpoint. Call `.send(body)` on the result.
      * @param {TokenClaims | null} claims - of the access token, or null to send no token
      */
-    post(endpoint, claims) {
-      const req = request(app).post(`/api/v2/${endpoint}`);
+    post(claims) {
+      const req = request(app).post(`/api/v2/${endpoint.name}`);
       return claims
         ? req.auth(authServer.makeToken(claims), { type: 'bearer' })
         : req;
@@ -212,7 +208,7 @@ function setupApiV2(features) {
   beforeEach(() => {
     delete process.env.DISABLE_RATE_LIMIT;
     api.userLookups = 0;
-    api.featureCalls = 0;
+    api.handlerCalls = 0;
     api.loginAs(user);
     app = makeApp(authServer.getIssuer()); // rate limits are reset too
   });
@@ -233,27 +229,27 @@ exports.setupApiV2 = setupApiV2;
 /**
  * Checks the rules that all the endpoints of the API v2 must follow: authentication, scope, rate limit and errors.
  * @param {ApiV2} api
- * @param {object} endpoint
- * @param {string} endpoint.name - e.g. "addComment"
- * @param {string} endpoint.scope - required to call the endpoint
- * @param {object} endpoint.validBody - of a request that succeeds
- * @param {number} endpoint.rateLimit - number of requests that are accepted in a row
+ * @param {object} expected
+ * @param {string} expected.name - of the endpoint, e.g. "addComment"
+ * @param {string} expected.scope - required to call the endpoint
+ * @param {number} expected.maxRequestsPerMinute - for each user
+ * @param {object} expected.validBody - of a request that succeeds
  */
 exports.itBehavesLikeAnApiV2Endpoint = (
   api,
-  { name, scope, validBody, rateLimit },
+  { name, scope, maxRequestsPerMinute, validBody },
 ) => {
   describe('follows the rules of API v2 endpoints', () => {
     it('rejects requests without access token', async () => {
       const response = await api
-        .post(name, null)
+        .post(null)
         .send(validBody)
         .expect('Content-Type', /json/)
         .expect(401);
 
       assert.match(response.body.error, /Authorization: Bearer/);
       assert.equal(api.userLookups, 0);
-      assert.equal(api.featureCalls, 0);
+      assert.equal(api.handlerCalls, 0);
     });
 
     /** @type {Array<[string, TokenClaims, RegExp]>} */
@@ -272,14 +268,11 @@ exports.itBehavesLikeAnApiV2Endpoint = (
     ];
     for (const [description, claims, expectedError] of invalidTokens) {
       it(`rejects access tokens that are ${description}`, async () => {
-        const response = await api
-          .post(name, claims)
-          .send(validBody)
-          .expect(401);
+        const response = await api.post(claims).send(validBody).expect(401);
 
         assert.match(response.body.error, expectedError);
         assert.equal(api.userLookups, 0);
-        assert.equal(api.featureCalls, 0);
+        assert.equal(api.handlerCalls, 0);
       });
     }
 
@@ -292,25 +285,22 @@ exports.itBehavesLikeAnApiV2Endpoint = (
     ];
     for (const [description, claims] of insufficientClaims) {
       it(`rejects access tokens with ${description}`, async () => {
-        const response = await api
-          .post(name, claims)
-          .send(validBody)
-          .expect(403);
+        const response = await api.post(claims).send(validBody).expect(403);
 
         assert.ok(response.body.error.includes(`lacks the "${scope}" scope`));
         assert.equal(api.userLookups, 0);
-        assert.equal(api.featureCalls, 0);
+        assert.equal(api.handlerCalls, 0);
       });
     }
 
     it(`accepts access tokens with ${scope} among other scopes`, async () => {
       await api
-        .post(name, { scope: `openid ${scope} read:tracks` })
+        .post({ scope: `openid ${scope} read:tracks` })
         .send(validBody)
         .expect(200);
 
       assert.equal(api.userLookups, 1);
-      assert.equal(api.featureCalls, 1);
+      assert.equal(api.handlerCalls, 1);
     });
 
     it('rejects users who do not exist', async () => {
@@ -318,38 +308,46 @@ exports.itBehavesLikeAnApiV2Endpoint = (
         throw new UserNotFoundError();
       });
 
-      const response = await api
-        .post(name, { scope })
-        .send(validBody)
-        .expect(401);
+      const response = await api.post({ scope }).send(validBody).expect(401);
 
       assert.match(response.body.error, /not found on Openwhyd/);
-      assert.equal(api.featureCalls, 0);
+      assert.equal(api.handlerCalls, 0);
     });
 
     it('rejects unknown fields', async () => {
       const response = await api
-        .post(name, { scope })
+        .post({ scope })
         .send({ ...validBody, unknownField: 'dummy' })
         .expect(400);
 
       assert.match(response.body.error, /must NOT have additional properties/);
-      assert.equal(api.featureCalls, 0);
+      assert.equal(api.handlerCalls, 0);
     });
 
-    it(`responds 429 after ${rateLimit} request(s) in a row`, async () => {
-      for (let i = 0; i < rateLimit; i++)
-        await api.post(name, { scope }).send(validBody).expect(200);
+    it(`responds 429 after ${maxRequestsPerMinute} requests per minute from the same user`, async () => {
+      for (let i = 0; i < maxRequestsPerMinute; i++)
+        await api.post({ scope }).send(validBody).expect(200);
 
       const response = await api
-        .post(name, { scope })
+        .post({ scope })
         .send(validBody)
         .expect('Content-Type', /json/)
         .expect('Retry-After', /^\d+$/)
         .expect(429);
 
       assert.match(response.body.error, /try again later/);
-      assert.equal(api.featureCalls, rateLimit);
+      assert.equal(api.handlerCalls, maxRequestsPerMinute);
+
+      // other users are not affected, even from the same IP address
+      api.loginAs(new User('456', 'other user', []));
+      await api.post({ scope }).send(validBody).expect(200);
+    });
+
+    it('does not limit the rate of requests if DISABLE_RATE_LIMIT is true', async () => {
+      process.env.DISABLE_RATE_LIMIT = 'true';
+
+      for (let i = 0; i < maxRequestsPerMinute + 1; i++)
+        await api.post({ scope }).send(validBody).expect(200);
     });
 
     it('does not disclose database errors', async () => {
@@ -357,10 +355,7 @@ exports.itBehavesLikeAnApiV2Endpoint = (
         throw new Error('connect ECONNREFUSED 10.0.0.1:27017');
       });
 
-      const response = await api
-        .post(name, { scope })
-        .send(validBody)
-        .expect(500);
+      const response = await api.post({ scope }).send(validBody).expect(500);
 
       assert.equal(response.body.error, UNEXPECTED_ERROR);
     });
@@ -374,10 +369,7 @@ exports.itBehavesLikeAnApiV2Endpoint = (
           logs.push(args.join(' ')),
         );
 
-        const response = await api
-          .post(name, { scope })
-          .send(validBody)
-          .expect(503);
+        const response = await api.post({ scope }).send(validBody).expect(503);
 
         assert.match(response.body.error, /try again later/);
         assert.doesNotMatch(response.body.error, /fetch|ECONN|127\.0\.0\.1/);
