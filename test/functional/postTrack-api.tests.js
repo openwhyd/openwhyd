@@ -340,7 +340,7 @@ describe('postTrack API', () => {
         })
         .expect(500);
 
-      assert.match(response.body.error, /unexpected error.*try again later/);
+      assert.match(response.body.error, /unexpected error.*trying again later/);
       assert.match(response.body.error, /openwhyd\/issues/);
     });
 

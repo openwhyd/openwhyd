@@ -13,13 +13,15 @@
 const { ErrorWithStatusCode } = require('../lib/ErrorWithStatusCode.js');
 
 const UNEXPECTED_ERROR =
-  'An unexpected error occurred on our side. Please try again later. If the problem persists, please report it on https://github.com/openwhyd/openwhyd/issues';
+  'An unexpected error occurred on our side. Before trying again later, please check whether your request was processed anyway. If the problem persists, please report it on https://github.com/openwhyd/openwhyd/issues';
 exports.UNEXPECTED_ERROR = UNEXPECTED_ERROR;
 
 // The Auth0 library reports all failures as invalid tokens, including the ones that are
 // caused by the authorization server => the only way to tell them apart is their message.
+// Patterns are anchored, because some messages include values coming from the token.
+// An empty message means that Node.js failed to connect to all the IP addresses of the host.
 const AUTH_SERVER_FAILURE =
-  /failed to (fetch|parse)|200 OK from|Key Set (malformed|members)|timed out|socket hang up|getaddrinfo|\bE(CONN|HOST|NET|PIPE|TIMEDOUT)|^$/i; // empty message = Node.js failed to connect to all the IP addresses of the host
+  /^(Failed to (fetch|parse) |Expected 200 OK from |JSON Web Key Set (malformed|members)|request timed out$|socket hang up$|getaddrinfo |(connect|read|write) E[A-Z]+|$)/;
 
 // Details that help callers to fix their access token, and that are safe to disclose.
 const TOKEN_ERROR_DETAILS =
@@ -37,13 +39,13 @@ exports.makeAuthenticationError = (err) => {
       'Missing or malformed access token. Please provide it in the request headers, as "Authorization: Bearer <access token>".',
     );
   if (AUTH_SERVER_FAILURE.test(err.message)) {
-    logUnexpectedError('access token verification', err);
     return new ErrorWithStatusCode(
       503,
       'Your access token could not be verified, because our authentication service is unavailable. Please try again later, with the same access token.',
+      { cause: err },
     );
   }
-  if (err.message.includes('"exp" claim'))
+  if (err.message.startsWith('"exp" claim'))
     return new ErrorWithStatusCode(
       401,
       'Your access token has expired. Please refresh it, or log in again.',
@@ -58,19 +60,26 @@ exports.makeAuthenticationError = (err) => {
 };
 
 /**
+ * To be thrown when something failed on our side, and the details have been logged already.
+ */
+exports.makeLoggedUnexpectedError = () =>
+  new ErrorWithStatusCode(500, UNEXPECTED_ERROR);
+
+/**
  * Respond to a request that failed.
  * @param {string} endpoint
  * @param {import('express').Response} response
  * @param {unknown} err
  */
 exports.sendError = (endpoint, response, err) => {
-  if (err instanceof ErrorWithStatusCode) {
-    console.warn(`${endpoint} responds ${err.statusCode}: ${err.message}`);
-    response.status(err.statusCode).json({ error: err.message });
-  } else {
+  if (!(err instanceof ErrorWithStatusCode)) {
     logUnexpectedError(endpoint, err);
     response.status(500).json({ error: UNEXPECTED_ERROR });
+    return;
   }
+  if (err.cause) logUnexpectedError(endpoint, err.cause);
+  else console.log(`${endpoint} responds ${err.statusCode}: ${err.message}`); // caused by the caller, or logged already
+  response.status(err.statusCode).json({ error: err.message });
 };
 
 /**

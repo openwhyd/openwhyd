@@ -353,10 +353,24 @@ describe('addComment API', () => {
         { postTrack: async () => ({ url: '' }), addComment },
       );
 
-      const response = await request(appWithoutAuth)
-        .post('/api/v2/addComment')
-        .auth(makeToken({ scope: 'comments:write' }), { type: 'bearer' })
-        .expect(503);
+      const originalConsoleError = console.error;
+      const logs = [];
+      console.error = (...args) => logs.push(args.join(' '));
+      let response;
+      try {
+        response = await request(appWithoutAuth)
+          .post('/api/v2/addComment')
+          .auth(makeToken({ scope: 'comments:write' }), { type: 'bearer' })
+          .expect(503);
+      } finally {
+        console.error = originalConsoleError;
+      }
+
+      assert.equal(logs.length, 1); // logged once, on a single line, with the endpoint
+      assert.match(
+        logs[0],
+        /^\[api\.v2\] \/api\/v2\/addComment ERROR: [^\n]+$/,
+      );
 
       assert.match(response.body.error, /try again later/);
       assert.doesNotMatch(response.body.error, /fetch|ECONN|127\.0\.0\.1/);

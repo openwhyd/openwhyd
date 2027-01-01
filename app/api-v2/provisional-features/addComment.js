@@ -3,6 +3,7 @@
 const mongodb = require('../../models/mongodb.js');
 const postModel = require('../../models/post.js');
 const commentModel = require('../../models/comment.js');
+const { makeLoggedUnexpectedError } = require('../errors.js');
 const { ErrorWithStatusCode } = require('../../lib/ErrorWithStatusCode.js');
 
 /**
@@ -25,9 +26,9 @@ async function addComment(user, addCommentRequest) {
     postModel.fetchPostById(canonicalPostId, resolve),
   );
 
-  // fetchPostById() swallows database errors, and then returns undefined instead of null
+  // fetchPostById() logs database errors, and then returns undefined instead of null
   if (post === undefined) {
-    throw new Error(`failed to fetch post ${canonicalPostId}`);
+    throw makeLoggedUnexpectedError();
   }
 
   if (!post) {

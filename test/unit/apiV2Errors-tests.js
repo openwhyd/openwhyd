@@ -38,6 +38,25 @@ describe('makeAuthenticationError', () => {
     });
   }
 
+  it('does not consider a token as an outage because of the values it contains', () => {
+    for (const message of [
+      'Extension Header Parameter "request timed out" is not recognized',
+      'Extension Header Parameter "connect ECONNREFUSED" is not recognized',
+    ])
+      assert.equal(
+        makeAuthenticationError(invalidTokenError(message)).statusCode,
+        401,
+      );
+  });
+
+  it('does not consider a token without expiration date as expired', () => {
+    const error = makeAuthenticationError(
+      invalidTokenError('missing required "exp" claim'),
+    );
+    assert.equal(error.statusCode, 401);
+    assert.doesNotMatch(error.message, /expired/);
+  });
+
   it('does not disclose the reason if it is not a known one', () => {
     const error = makeAuthenticationError(
       invalidTokenError('Expected something else'),
