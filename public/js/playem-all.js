@@ -1,4 +1,4 @@
-/* playemjs 1.3.3, commit: 7ee62713169a0ee48e1b63ae1999786bd461b22a */
+/* playemjs 1.3.3, commit: d5569c27ad2c796d5ca296991dbf2d6458f2953d */
 
 // configuration
 
@@ -183,7 +183,7 @@ function Playem (playemPrefs) {
   function Playem (playemPrefs) {
     EventEmitter.call(this)
 
-    playemPrefs = playemPrefs || {}
+    playemPrefs = Object.assign({}, playemPrefs) // copy, to not alter the caller's object
     playemPrefs.loop = playemPrefs.hasOwnProperty('loop') ? playemPrefs.loop : true
     playemPrefs.playTimeoutMs = playemPrefs.playTimeoutMs || DEFAULT_PLAY_TIMEOUT
 
@@ -292,7 +292,7 @@ function Playem (playemPrefs) {
         callPlayerFct('play', track.trackId)
         setVolume(volume)
         if (currentTrack.index == trackList.length - 1) { that.emit('loadMore') }
-        // if the track does not start playing within 7 seconds, skip to next track
+        // if the track does not start playing within playTimeoutMs, skip to next track
         setPlayTimeout(function () {
           console.warn('PLAYEM TIMEOUT') // => skipping to next song
           that.emit('onError', {code: 'timeout', source: 'Playem'})
@@ -462,7 +462,7 @@ function Playem (playemPrefs) {
 
   inherits(Playem, EventEmitter)
 
-  return new Playem()
+  return new Playem(playemPrefs)
 };
 
 try {
