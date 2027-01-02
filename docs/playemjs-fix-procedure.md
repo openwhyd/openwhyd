@@ -37,7 +37,10 @@ The procedure consists of the following steps:
 3. **Make sure that there is a test in the [playemjs repo](https://github.com/adrienjoly/playemjs) that fails in a matching context** (cf data from step 1), or write that test and commit it with a message like "failing test for openwhyd issue #XXX".
 4. **Make the test pass by fixing playemjs**, then -- after making sure you did not break playemjs' other tests -- commit your fix with a message like "fixed openwhyd issue #XXX".
 5. **Make sure that this fix solves the problem on Openwhyd**: in your local `playemjs` directory, run `make build`, then copy the `/dist/playemjs-*.js` files to the `/public/js` directory of your local Openwhyd repository, and test step 1's scenario.
-6. **If your fix solved the issue, you can commit to the [Openwhyd repo](https://github.com/openwhyd/openwhyd)** with a message like "playemjs fix for issue #XXX", and send a pull request.
+6. **If your fix solved the issue, propose it on the Playemjs repo, then upgrade Playemjs in Openwhyd**:
+   - Send a pull request to the [playemjs repo](https://github.com/adrienjoly/playemjs), with a title starting with `fix:` or `feat:`. Merging it releases a new version, including the `dist` files.
+   - In the [Openwhyd repo](https://github.com/openwhyd/openwhyd), discard the files copied at step 5, run `npm install playemjs@adrienjoly/playemjs#v<version>`, then `npm ci`. The second command is needed to update `public/js/playem-*.js`: the first one does not run Openwhyd's `postinstall` script.
+   - Check that `git diff public/js` contains your fix, commit all these changes, and send a pull request.
 7. **Go tell the person who reported the bug that you proposed a fix**, and that it should hopefully solve their problem on openwhyd.org soon (i.e. as soon as the pull request is accepted). My advice is to stay humble until you're sure that their problem is fixed, because shit happen.
 
 ## That's it for now!
