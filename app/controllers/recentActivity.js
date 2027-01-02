@@ -4,7 +4,6 @@
  * @author adrienjoly, whyd
  **/
 
-const snip = require('../snip.js');
 const ObjectId = require('../models/mongodb.js').ObjectId;
 const followModel = require('../models/follow.js');
 const activityModel = require('../models/activity.js');
@@ -25,81 +24,49 @@ function loadTemplates(callback) {
 }
 loadTemplates();
 
-const fetchSubscriptions = function (uid, callback) {
-  const uidList = [];
-  //console.log("recentActivity.fetchSubscriptions", uid);
-  followModel.fetchUserSubscriptions(uid, function (subscriptions) {
-    for (const i in subscriptions.subscriptions)
-      if (
-        subscriptions.subscriptions[i].id &&
-        subscriptions.subscriptions[i].id != uid
-      )
-        uidList.push(
-          ('' + subscriptions.subscriptions[i].id).replace('/u/', ''),
-        );
-    //console.log("LibFriends.fetchSubscriptions => ", uidList ? uidList.length : null);
-    callback(uidList, subscriptions);
-  });
-};
+/** Callers must handle the rejection of the returned promise, e.g. in case of database error. */
+async function fetchSubscribedUids(uid) {
+  const { subscriptions } = await followModel.fetchUserSubscriptions(uid);
+  return subscriptions
+    .map(({ id }) => id)
+    .filter((id) => id && id !== String(uid));
+}
 
-function fetchRecentActivity(uidList, mySubscriptionsUidList, options, cb) {
-  /*  // test case
-	return cb([
-		{id:"4d94501d1f78ac091dbc9b4d", name:"Adrien Joly", subscription: {
-			id:"4fb118c368b1a410ecdc0058", name:"Tony Hymes", subscribed: true
-		}}
-	]); */
-  const uidSet = {};
-  for (const i in mySubscriptionsUidList)
-    uidSet[mySubscriptionsUidList[i]] = true;
-  //options = options || {};
-  //uidList.push("4d94501d1f78ac091dbc9b4d"); // adrien (for tests)
-
-  //console.log("uidList:", uidList);
-
-  activityModel.fetchHistoryFromUidList(
-    uidList,
-    options,
-    function (activities, hasMore) {
-      // extract users and posts to fetch from DB
-
-      const usersToPopulate = [],
-        postsToPopulate = [];
-      for (const i in activities)
-        if ((activities[i] || {}).subscription) {
-          activities[i].subscription.subscribed =
-            uidSet[activities[i].subscription.id];
-          usersToPopulate.push(activities[i].subscription);
-        } else if ((activities[i] || {}).like)
-          postsToPopulate.push(ObjectId('' + activities[i].like.pId));
-
-      // fetch users and posts from DB
-
-      userModel.fetchUserBios(usersToPopulate, function () {
-        postModel.fetchPosts(
-          { _id: { $in: postsToPopulate } },
-          /*params*/ null,
-          /*options*/ null,
-          function (posts) {
-            // apply fetched data (when not null) to liked posts
-            const postSet = {},
-              finalActivities = [];
-            for (const i in posts) postSet['' + posts[i]._id] = posts[i];
-            for (const i in activities) {
-              if ((activities[i] || {}).like) {
-                if (postSet['' + activities[i].like.pId])
-                  activities[i].like.post =
-                    postSet['' + activities[i].like.pId];
-                else continue; // do not keep null posts
-              }
-              finalActivities.push(activities[i]);
-            }
-            cb(finalActivities, hasMore);
-          },
-        );
-      });
+/**
+ * Adds the liked post to each "like" activity, and removes the ones of deleted posts.
+ * Callers must handle the rejection of the returned promise.
+ */
+exports.populateLikedPosts = async function (activities) {
+  const postIds = activities
+    .filter(({ like }) => like)
+    .map(({ like }) => ObjectId('' + like.pId));
+  const postSet = {};
+  await postModel.fetchPosts(
+    { _id: { $in: postIds } },
+    /*params*/ null,
+    /*options*/ null,
+    function (posts) {
+      for (const post of posts) postSet['' + post._id] = post;
     },
   );
+  for (const { like } of activities) if (like) like.post = postSet[like.pId];
+  return activities.filter(({ like }) => !like || like.post);
+};
+
+/** Callers must handle the rejection of the returned promise, e.g. in case of database error. */
+async function fetchRecentActivity(uidList, mySubscriptionsUidList, options) {
+  const { activities, hasMore } = await activityModel.fetchHistoryFromUidList(
+    uidList,
+    options,
+  );
+  const mySubscriptions = new Set(mySubscriptionsUidList);
+  const usersToPopulate = activities
+    .filter(({ subscription }) => subscription)
+    .map(({ subscription }) => subscription);
+  for (const user of usersToPopulate)
+    user.subscribed = mySubscriptions.has(user.id);
+  await userModel.fetchUserBios(usersToPopulate);
+  return { activities: await exports.populateLikedPosts(activities), hasMore };
 }
 
 function aggregateActivities(acts) {
@@ -122,47 +89,38 @@ function aggregateActivities(acts) {
   return aggrs;
 }
 
-async function renderLikedPosts(activity, cb) {
-  if (activity.type == 'like') {
-    const posts = await Promise.all(
-      activity.likes.aggregatedItems.map(function (aggr) {
-        return postsTemplate.preparePost(aggr.post);
-      }),
-    );
-    //if (!posts.length) continue;
-    activity.likes.nbTracks =
-      posts.length > 1 ? posts.length + ' tracks' : 'one track';
-    postsTemplate.renderPostsAsync(posts, {}, function (postsHtml) {
-      activity.likes.posts = postsHtml;
-      cb();
-    });
-  } else cb();
+async function renderLikedPosts(activity) {
+  if (activity.type !== 'like') return;
+  const posts = await Promise.all(
+    activity.likes.aggregatedItems.map(({ post }) =>
+      postsTemplate.preparePost(post),
+    ),
+  );
+  activity.likes.nbTracks =
+    posts.length > 1 ? posts.length + ' tracks' : 'one track';
+  activity.likes.posts = await new Promise((resolve) =>
+    postsTemplate.renderPostsAsync(posts, {}, resolve),
+  );
 }
 
-exports.generateActivityFeed = function (
+/** Callers must handle the rejection of the returned promise, e.g. in case of database error. */
+exports.generateActivityFeed = async function (
   uidList,
   mySubscriptionsUidList,
   reqParams,
-  cb,
 ) {
-  fetchRecentActivity(
+  const { activities: rawActivities, hasMore } = await fetchRecentActivity(
     uidList,
     mySubscriptionsUidList,
     { after: reqParams.after },
-    function (rawActivities, hasMore) {
-      const activities = aggregateActivities(rawActivities);
-
-      snip.forEachArrayItem(activities, renderLikedPosts, function () {
-        cb({
-          recentActivity: { items: activities },
-          rawFeed: reqParams.after || reqParams.before,
-          hasMore: hasMore
-            ? { last_id: (rawActivities[rawActivities.length - 1] || {})._id }
-            : null,
-        });
-      });
-    },
   );
+  const activities = aggregateActivities(rawActivities);
+  for (const activity of activities) await renderLikedPosts(activity);
+  return {
+    recentActivity: { items: activities },
+    rawFeed: reqParams.after || reqParams.before,
+    hasMore: hasMore ? { last_id: rawActivities.at(-1)?._id } : null,
+  };
 };
 
 exports.controller = async function (request, reqParams, response) {
@@ -177,36 +135,30 @@ exports.controller = async function (request, reqParams, response) {
     response.legacyRender(html, null, { 'content-type': 'text/html' });
   }
 
-  fetchSubscriptions(loggedInUser.id, function (uidList) {
-    if (uidList.length > 5000) {
-      console.trace(
-        `potential expensive activity query, for user ${loggedInUser.id}, uidList length: ${uidList.length}`,
-      );
-      console.time(`recentActivityController_${loggedInUser.id}`);
-    }
-
-    exports.generateActivityFeed(
-      uidList,
-      uidList,
-      reqParams,
-      function (pageVars) {
-        if (uidList.length > 5000) {
-          console.timeEnd(`recentActivityController_${loggedInUser.id}`);
-        }
-        if (!pageVars.rawFeed) {
-          const fullUidList = uidList.slice(0, uidList.length);
-          fullUidList.push(loggedInUser.id);
-          render(
-            mainTemplate.renderWhydPage({
-              bodyClass: 'pgRecentActivity pgWithSideBar',
-              loggedUser: loggedInUser,
-              content: template.render(pageVars),
-            }),
-          );
-        } else {
-          render(template.render(pageVars));
-        }
-      },
+  const uidList = await fetchSubscribedUids(loggedInUser.id);
+  if (uidList.length > 5000) {
+    console.trace(
+      `potential expensive activity query, for user ${loggedInUser.id}, uidList length: ${uidList.length}`,
     );
-  });
+    console.time(`recentActivityController_${loggedInUser.id}`);
+  }
+
+  const pageVars = await exports.generateActivityFeed(
+    uidList,
+    uidList,
+    reqParams,
+  );
+  if (uidList.length > 5000) {
+    console.timeEnd(`recentActivityController_${loggedInUser.id}`);
+  }
+  const content = template.render(pageVars);
+  render(
+    pageVars.rawFeed
+      ? content
+      : mainTemplate.renderWhydPage({
+          bodyClass: 'pgRecentActivity pgWithSideBar',
+          loggedUser: loggedInUser,
+          content,
+        }),
+  );
 };

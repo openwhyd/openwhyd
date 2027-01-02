@@ -185,19 +185,21 @@ exports.controller = async function (request, reqParams, response) {
       });
   } else if (path == '/all') {
     return renderAllLibrary(lib);
-  } else if (reqParams.handle)
-    userModel.fetchByHandle(reqParams.handle, function (user) {
-      renderUserLibrary(lib, user);
-    });
-  else if (reqParams.id) {
+  } else if (reqParams.handle) {
+    const user = await new Promise((resolve) =>
+      userModel.fetchByHandle(reqParams.handle, resolve),
+    );
+    await renderUserLibrary(lib, user);
+  } else if (reqParams.id) {
     if (!mongodb.isObjectId(reqParams.id))
       return render({ errorCode: 'USER_NOT_FOUND' });
-    userModel.fetchByUid(reqParams.id, function (user) {
-      if (!user) render({ errorCode: 'USER_NOT_FOUND' });
-      else if (user.handle && !reqParams.embedW)
-        redirectTo(path.replace('/u/' + reqParams.id, '/' + user.handle));
-      else renderUserLibrary(lib, user);
-    });
+    const user = await new Promise((resolve) =>
+      userModel.fetchByUid(reqParams.id, resolve),
+    );
+    if (!user) render({ errorCode: 'USER_NOT_FOUND' });
+    else if (user.handle && !reqParams.embedW)
+      redirectTo(path.replace('/u/' + reqParams.id, '/' + user.handle));
+    else await renderUserLibrary(lib, user);
   } else {
     response.badRequest();
   }

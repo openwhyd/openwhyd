@@ -198,7 +198,7 @@ exports.handleRequest = async function (request, reqParams, response) {
   reqParams = reqParams || {};
 
   if (!reqParams.action || !reqParams.title) {
-    fetchAndRender();
+    await fetchAndRender();
     return;
   }
 
@@ -212,11 +212,11 @@ exports.handleRequest = async function (request, reqParams, response) {
       for (const i in emails) {
         await new Promise((resolve) => inviteUser(emails[i], resolve));
       }
-      fetchAndRender();
+      await fetchAndRender();
     } else if (reqParams.action == 'delete' && emails.length) {
       console.log('delete emails ', emails);
-      userModel.deleteEmails(emails, fetchAndRender);
-      return true;
+      await userModel.deleteEmails(emails);
+      await fetchAndRender();
     }
   } else if (
     reqParams.title == 'invites' &&
@@ -224,7 +224,10 @@ exports.handleRequest = async function (request, reqParams, response) {
     emails.length
   ) {
     console.log('delete invites ', emails);
-    userModel.removeInviteByEmail(emails, fetchAndRender);
+    await new Promise((resolve) =>
+      userModel.removeInviteByEmail(emails, resolve),
+    );
+    await fetchAndRender();
   } else {
     response.badRequest();
   }

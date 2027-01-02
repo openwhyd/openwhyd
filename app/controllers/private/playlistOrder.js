@@ -11,14 +11,10 @@ const mainTemplate = require('../../templates/mainTemplate.js');
 
 const MAX_TRACKS = 1000;
 
-function renderTemplate(params, callback) {
-  templateLoader.loadTemplate(
-    'app/templates/feed-trackorder.html',
-    function (template) {
-      callback(template.render(params));
-    },
-  );
-}
+const renderTemplate = (params) =>
+  templateLoader
+    .loadTemplate('app/templates/feed-trackorder.html')
+    .render(params);
 
 exports.controller = async function (request, getParams, response) {
   request.logToConsole('playlistOrder.controller', getParams);
@@ -58,19 +54,17 @@ exports.controller = async function (request, getParams, response) {
   if (loggedUser.id != getParams.uId)
     return render('what the hell are you doing here, mate?');
 
-  postModel.fetchPlaylistPosts(
+  let posts = [];
+  await postModel.fetchPlaylistPosts(
     getParams.uId,
     getParams.plId,
     { limit: MAX_TRACKS, isJson: true }, // isJson lifts the default cap of 200 posts
-    async function (posts) {
-      for (const i in posts)
-        posts[i] = await postsTemplate.preparePost(posts[i]);
-      const params = {
-        uId: getParams.uId,
-        plId: getParams.plId,
-        posts: posts,
-      };
-      renderTemplate(params, render);
+    (res) => {
+      posts = res;
     },
+  );
+  for (const i in posts) posts[i] = await postsTemplate.preparePost(posts[i]);
+  await render(
+    renderTemplate({ uId: getParams.uId, plId: getParams.plId, posts }),
   );
 };

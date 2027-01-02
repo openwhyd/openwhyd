@@ -8,6 +8,7 @@ const config = require('../models/config.js');
 const userModel = require('../models/user.js');
 const emailModel = require('../models/email.js');
 const digest = require('../controllers/private/digest.js');
+const { logError } = require('../lib/log-error.js');
 
 const DIGEST_INTERVAL = parseInt(config.digestInterval) || -1;
 let timer = null;
@@ -37,9 +38,7 @@ async function processUser(u) {
     const renderingLabel = '[notif] rendering for user ' + u._id;
     console.log(renderingLabel, '...');
     console.time(renderingLabel);
-    const email = await new Promise((resolve) =>
-      digest.fetchAndGenerateNotifDigest(u, options, resolve),
-    ); // TODO: catch errors from fetchAndGenerateNotifDigest
+    const email = await digest.fetchAndGenerateNotifDigest(u, options);
     console.timeEnd(renderingLabel);
     if (email) {
       const res = await new Promise((resolve) =>
@@ -78,16 +77,23 @@ async function worker(cb) {
   try {
     const users = await userModel.fetchEmailNotifsToSend(now);
     console.log('[notif] users to notify by email: ', users.length);
-    for await (const user of users) {
-      await processUser(user);
+    for (const user of users) {
+      try {
+        await processUser(user);
+      } catch (err) {
+        // the next users must still receive their digest
+        logError(`[notif] digest, uId: ${user._id}`, err);
+      }
     }
-    if (cb) cb();
   } catch (err) {
-    cb?.(err) || console.trace('[notifyEmails.worker]', err);
+    logError('[notif] notifEmails.worker', err);
   } finally {
     console.timeEnd(label);
+    cb?.(); // even in case of error, otherwise the worker would never run again
   }
 }
+
+exports.worker = worker; // for automated tests
 
 // for testing
 /*

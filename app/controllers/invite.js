@@ -24,39 +24,49 @@ function checkRequestToken(rTk) {
   return EXPECTED_RTK == rTk;
 }
 
-exports.checkInviteCode = function (request, reqParams, response, okCallback) {
-  users.fetchInvite(reqParams.inviteCode, function (user) {
-    if (user) {
-      console.log('found invite:', user);
-      if (okCallback) okCallback(user);
-    } else {
-      // ALLOW USER ID TO BE USED AS INVITE CODE
-      users.fetchByUid(reqParams.inviteCode, function (user) {
-        if (user && user._id) {
-          console.log(
-            'found user from inviteCode (fake invite):',
-            user._id,
-            user.name,
-          );
-          if (okCallback)
-            okCallback({
-              /*inviteCode*/ _id: /*""+*/ user._id,
-              iBy: '' + user._id,
-              iPg: request.url,
-            });
-        } else {
-          console.log('invitation token not found => redirecting to /');
-          response.redirect('/');
-        }
-      });
-    }
-  });
+/**
+ * Calls okCallback if the invite code is valid, and waits for it. Otherwise, redirects to the home page.
+ * Callers must handle the rejection of the returned promise.
+ */
+exports.checkInviteCode = async function (
+  request,
+  reqParams,
+  response,
+  okCallback,
+) {
+  const invite = await new Promise((resolve) =>
+    users.fetchInvite(reqParams.inviteCode, resolve),
+  );
+  if (invite) {
+    console.log('found invite:', invite);
+    await okCallback(invite);
+    return;
+  }
+  // ALLOW USER ID TO BE USED AS INVITE CODE
+  const user = await new Promise((resolve) =>
+    users.fetchByUid(reqParams.inviteCode, resolve),
+  );
+  if (user?._id) {
+    console.log(
+      'found user from inviteCode (fake invite):',
+      user._id,
+      user.name,
+    );
+    await okCallback({
+      /*inviteCode*/ _id: /*""+*/ user._id,
+      iBy: '' + user._id,
+      iPg: request.url,
+    });
+  } else {
+    console.log('invitation token not found => redirecting to /');
+    response.redirect('/');
+  }
 };
 
 /**
  * called when user follows an invite URL (/invite/xxx), e.g. provided in an email
  */
-exports.renderRegisterPage = function (request, reqParams, response) {
+exports.renderRegisterPage = async function (request, reqParams, response) {
   if (!reqParams) reqParams = {};
   if (reqParams.id) reqParams.inviteCode = reqParams.id; // for compatibility with previous versions of routes.conf
 
@@ -88,7 +98,12 @@ exports.renderRegisterPage = function (request, reqParams, response) {
   }
 
   if (reqParams.inviteCode)
-    exports.checkInviteCode({ url: request.url }, reqParams, response, render);
+    await exports.checkInviteCode(
+      { url: request.url },
+      reqParams,
+      response,
+      render,
+    );
   else if (reqParams.popin) {
     // signup popin
     templateLoader.loadTemplate(
@@ -218,6 +233,6 @@ exports.controller = async function (request, reqParams, response, features) {
     const loggedUser = await request.getUser();
     response.redirect(loggedUser ? '/' : '/signup');
   } else if (reqParams.inviteCode || request.url.startsWith('/signup'))
-    exports.renderRegisterPage(request, reqParams, response);
+    await exports.renderRegisterPage(request, reqParams, response);
   else await renderInviteForm(request, reqParams, response);
 };

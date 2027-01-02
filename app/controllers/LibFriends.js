@@ -11,14 +11,6 @@ const feedTemplate = require('../templates/feed.js');
 
 // const HISTORY_LIMIT = 3;
 
-function fetchSubscriptions(uid, callback) {
-  //console.time("LibFriends.fetchSubscriptions");
-  followModel.fetchSubscriptionArray(uid, function (subscriptions) {
-    //console.timeEnd("LibFriends.fetchSubscriptions");
-    callback(subscriptions.concat([uid]));
-  });
-}
-
 // function fetchRecentActivity(uidList, loggedUid, cb) {
 //   /* // test case
 // 	cb([
@@ -70,7 +62,7 @@ function prepareSidebar(uidList, options, cb) {
   // } else cb();
 }
 
-function renderFriendsFeed(options, callback) {
+async function renderFriendsFeed(options) {
   const params = {
     after: options.after,
     before: options.before,
@@ -79,38 +71,39 @@ function renderFriendsFeed(options, callback) {
   if (options.limit) params.limit = options.limit;
   const uId = options.uid ? options.uid : options.loggedUser.id;
 
-  fetchSubscriptions(uId, function (uidList, subscriptions) {
-    options.subscriptions = subscriptions;
-    postModel.fetchByAuthors(uidList, params, function (posts) {
-      prepareSidebar(uidList, options, function () {
-        // (if necessary), then:
-        feedTemplate.renderFeedAsync(posts, options, callback);
-      });
-    });
+  const subscriptions = await followModel.fetchSubscriptionArray(uId);
+  const uidList = [...subscriptions, uId];
+  let posts = [];
+  await postModel.fetchByAuthors(uidList, params, (res) => {
+    posts = res;
   });
+  await new Promise((resolve) => prepareSidebar(uidList, options, resolve));
+  return new Promise((resolve) =>
+    feedTemplate.renderFeedAsync(posts, options, resolve),
+  );
 }
 
-function renderFriendsLibrary(lib) {
+/** Callers must handle the rejection of the returned promise, e.g. in case of database error. */
+async function renderFriendsLibrary(lib) {
   const options = lib.options;
   options.bodyClass = 'pgStream pgWithSideBar';
   options.homeFeed = true;
   options.displayPlaylistName = true;
 
-  renderFriendsFeed(options, function (res) {
-    if (options.format == 'json') lib.renderJson(res);
-    else if (!feedTemplate.shouldRenderWholeProfilePage(options))
-      lib.render({ html: res });
-    else {
-      const /*options.mixpanelCode*/ feedHtml =
-          [
-            '<script>',
-            ' window.Whyd.tracking.log("Visit home");',
-            '</script>',
-            '',
-          ].join('\n') + res;
-      lib.renderPage({ name: 'Dashboard' }, /*sidebarHtml*/ null, feedHtml);
-    }
-  });
+  const res = await renderFriendsFeed(options);
+  if (options.format == 'json') lib.renderJson(res);
+  else if (!feedTemplate.shouldRenderWholeProfilePage(options))
+    lib.render({ html: res });
+  else {
+    const /*options.mixpanelCode*/ feedHtml =
+        [
+          '<script>',
+          ' window.Whyd.tracking.log("Visit home");',
+          '</script>',
+          '',
+        ].join('\n') + res;
+    lib.renderPage({ name: 'Dashboard' }, /*sidebarHtml*/ null, feedHtml);
+  }
 }
 
 exports.render = renderFriendsLibrary;

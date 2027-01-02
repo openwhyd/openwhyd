@@ -18,22 +18,14 @@ function getCol() {
 
 // primitives
 
-exports.fetch = function (q, options, callback) {
+/** Callers must handle the rejection of the returned promise. */
+exports.fetch = async function (q, options) {
   options = options || {};
   if (options.after) q._id = { $lt: ObjectId('' + options.after) };
   if (options.until)
     q._id = { $gt: mongodb.ObjectId(mongodb.dateToHexObjectId(options.until)) };
   options.sort = options.sort || [['_id', 'desc']];
-  getCol()
-    .find(q, options)
-    .toArray()
-    .then(
-      (res) => callback(res),
-      (err) => {
-        console.trace('error in activity.fetch:', err);
-        callback();
-      },
-    );
+  return getCol().find(q, options).toArray();
 };
 
 /** Callers must handle the rejection of the returned promise. */
@@ -49,52 +41,41 @@ exports.remove = async function (q) {
 
 // fetch helpers
 
-exports.fetchLikersOfUser = function (uid, options, callback) {
-  exports.fetch({ 'like.id': '' + uid }, options, callback);
+/** Callers must handle the rejection of the returned promise. */
+exports.fetchLikersOfUser = async function (uid, options) {
+  return exports.fetch({ 'like.id': '' + uid }, options);
 };
 
-exports.fetchHistoryFromUidList = function (uidList, options, callback) {
+/**
+ * Callers must handle the rejection of the returned promise.
+ * @returns {Promise<{ activities: any[], hasMore: boolean }>}
+ */
+exports.fetchHistoryFromUidList = async function (uidList, options) {
   options = options || {};
   const limit = options.limit || DEFAULT_LIMIT_HISTORY;
   options.limit = limit + 1;
   const q = { id: { $in: uidList } };
   if (options.likesOnly) q.like = { $exists: true };
-  function whenDone(activities) {
-    activities = activities.sort(function (a, b) {
-      return b._id.getTimestamp() - a._id.getTimestamp(); // sort by _id
-    });
-    //console.log("sorted likes with subscr:", activities);
-    const hasMore = activities && activities.length > limit;
-    if (hasMore) activities = activities.slice(0, limit);
-    //console.log("filtered likes with subscr:", activities);
-    // console.log(
-    //   '=> reduced to',
-    //   activities.length,
-    //   'activities, hasmore:',
-    //   hasMore
-    // );
-    callback(activities, hasMore);
-  }
-  exports.fetch(q, options, function (activities) {
-    //console.log("likes:", activities);
-    // console.log('=> fetched', activities.length, 'likes');
-    if (options.likesOnly) return whenDone(activities);
+  const activities = await exports.fetch(q, options);
+  if (!options.likesOnly) {
     options.fromUId = uidList;
-    followModel.fetchSubscriptionHistory(options, function (subscriptions) {
-      for (const i in subscriptions)
-        activities.push({
-          _id: subscriptions[i]._id,
-          id: subscriptions[i].uId,
-          name: subscriptions[i].uNm,
-          subscription: {
-            id: subscriptions[i].tId,
-            name: subscriptions[i].tNm,
-          },
-        });
-      //console.log("unsorted likes with subscr:", activities);
-      whenDone(activities);
-    });
-  });
+    const subscriptions = await followModel.fetchSubscriptionHistory(options);
+    for (const { _id, uId, uNm, tId, tNm } of subscriptions)
+      activities.push({
+        _id,
+        id: uId,
+        name: uNm,
+        subscription: { id: tId, name: tNm },
+      });
+  }
+  // sort by _id
+  activities.sort(
+    (a, b) => b._id.getTimestamp().getTime() - a._id.getTimestamp().getTime(),
+  );
+  return {
+    activities: activities.slice(0, limit),
+    hasMore: activities.length > limit,
+  };
 };
 
 // update helpers
