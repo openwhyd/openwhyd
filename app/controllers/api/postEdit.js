@@ -48,14 +48,13 @@ function renderLoginForm() {
 	*/
 }
 
-/** @returns {Promise<object | null>} the template parameters, or null if the post was not found */
-async function makePostEditDlg(action, reqParams, playlists) {
-  const post =
-    isObjectId(reqParams.pId) &&
-    (await new Promise((resolve) =>
-      postModel.fetchPostById(reqParams.pId, resolve),
-    ));
-  if (!post) return null;
+/** @returns {Promise<any>} the post, null if it was not found, or undefined if it could not be fetched */
+const fetchPost = async (pId) =>
+  isObjectId(pId)
+    ? new Promise((resolve) => postModel.fetchPostById(pId, resolve))
+    : null;
+
+function makePostEditDlg(action, reqParams, playlists, post) {
   const p = {
     embed: config.translateEidToUrl(post.eId),
     title: post.name,
@@ -150,11 +149,13 @@ exports.controller = async function (request, reqParams, response) {
   if (reqParams.pId) {
     // repost or edit from openwhyd ui
     const action = request.url.split('?')[0].split('/').pop();
-    params = await makePostEditDlg(action, reqParams, playlists);
-    if (!params)
+    const post = await fetchPost(reqParams.pId);
+    if (post === undefined) return response.renderHTML(GENERIC_ERROR, 500); // the error was logged by fetchPostById()
+    if (!post)
       return response.renderHTML(
         "Sorry, we can't find that post... Maybe was it deleted?",
-      ); // TODO: replace by standard error page
+      );
+    params = makePostEditDlg(action, reqParams, playlists, post);
   } else if (reqParams.embed || reqParams.eId) {
     // adding new track from bookmarklet or external search results on openwhyd.org
     params = await makeAddDlg(reqParams, playlists, user);
@@ -163,7 +164,7 @@ exports.controller = async function (request, reqParams, response) {
   const template = templateLoader.loadTemplate(
     Number(reqParams.v) === 2
       ? 'app/templates/postEditV2.html'
-      : 'app/templates/postEdit.html', // TODO: effacer postEdit.html et postBox.js
+      : 'app/templates/postEdit.html', // legacy version, used with postBox.js
   );
   response.renderHTML(template.render(params));
 };

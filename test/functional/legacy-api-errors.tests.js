@@ -548,12 +548,12 @@ describe('legacy API endpoints, when something goes wrong', () => {
   });
 
   /** Simulates findOne(), which is called with or without callback. */
-  const findOneUser =
-    (user = { _id: uId, name: 'test user', pl: [] }) =>
-    (query, callback) =>
-      typeof callback === 'function'
-        ? callback(null, { ...user })
-        : Promise.resolve({ ...user });
+  const findOneUser = (query, callback) => {
+    const user = { _id: uId, name: 'test user', pl: [] };
+    return typeof callback === 'function'
+      ? callback(null, user)
+      : Promise.resolve(user);
+  };
 
   const failingAggregate = () => ({ toArray: dbError });
   const emptyAggregate = () => ({ toArray: async () => [] });
@@ -610,7 +610,7 @@ describe('legacy API endpoints, when something goes wrong', () => {
 
     it('responds with a generic error when the data of a user cannot be fetched', async () => {
       setCollections({
-        user: { findOne: findOneUser() },
+        user: { findOne: findOneUser },
         post: { aggregate: failingAggregate },
       });
       for (const url of ['/api/user', `/api/user?id=${uId}`]) {
@@ -630,7 +630,7 @@ describe('legacy API endpoints, when something goes wrong', () => {
 
     it('responds with a generic error when Auth0 fails to send the password email', async () => {
       features.auth = { sendPasswordChangeRequest: dbError };
-      setCollections({ user: { findOne: findOneUser() } });
+      setCollections({ user: { findOne: findOneUser } });
       const response = await post('/api/user', { pwd: 'dummy' }).expect(200);
       assertGenericError(response, /^\[api\.user\.controller\] ERROR/);
     });
@@ -647,7 +647,7 @@ describe('legacy API endpoints, when something goes wrong', () => {
 
     it('ignores actions that are inherited from Object', async () => {
       setCollections({
-        user: { findOne: findOneUser() },
+        user: { findOne: findOneUser },
         post: { aggregate: emptyAggregate },
       });
       const response = await get('/api/user?action=constructor').expect(200);
@@ -691,7 +691,7 @@ describe('legacy API endpoints, when something goes wrong', () => {
 
     it('renders the dialog to repost a track', async () => {
       setCollections({
-        user: { findOne: findOneUser() },
+        user: { findOne: findOneUser },
         post: {
           aggregate: emptyAggregate,
           findOne: async () => ({ _id: postId, eId: '/yt/a', name: 'a track' }),
@@ -703,7 +703,7 @@ describe('legacy API endpoints, when something goes wrong', () => {
 
     it('renders the dialog to add a track', async () => {
       setCollections({
-        user: { findOne: findOneUser() },
+        user: { findOne: findOneUser },
         post: { aggregate: emptyAggregate, ...findResults([]) },
       });
       const response = await get(`${url}?eId=/yt/a&title=a+track`).expect(200);
@@ -712,16 +712,27 @@ describe('legacy API endpoints, when something goes wrong', () => {
 
     it('responds when the id of the post is not valid', async () => {
       setCollections({
-        user: { findOne: findOneUser() },
+        user: { findOne: findOneUser },
         post: { aggregate: emptyAggregate },
       });
       const response = await get(`${url}?pId=invalid`).expect(200);
       assert.match(response.text, /can't find that post/);
     });
 
+    it('responds 500 when the post cannot be fetched', async () => {
+      setCollections({
+        user: { findOne: findOneUser },
+        post: { aggregate: emptyAggregate, findOne: dbError },
+      });
+      const response = await get(`${url}?pId=${postId}`).expect(500);
+      assert.match(response.text, /unexpected error/);
+      assert.equal(errors.length, 1);
+      assert.match(errors[0], /^\[post\] fetchPostById, .*db error/);
+    });
+
     it('responds 500 when playlists cannot be fetched', async () => {
       setCollections({
-        user: { findOne: findOneUser() },
+        user: { findOne: findOneUser },
         post: { aggregate: failingAggregate },
       });
       const response = await get(`${url}?pId=${postId}`).expect(500);

@@ -155,7 +155,7 @@ async function fetchPlaylists(p) {
   // populate plIdSet
   for (const i in plIdSet) {
     const plId = i.split('_');
-    const userPl = (userSet[plId[0]] || {}).pl || [];
+    const userPl = userSet[plId[0]]?.pl || [];
     for (const pl of userPl) if ('' + pl.id === plId[1]) plIdSet[i] = pl;
   }
   // for each playlist, fetch number of tracks
@@ -166,7 +166,7 @@ async function fetchPlaylists(p) {
       id,
       name: plIdSet[id].name,
       uId,
-      uNm: (userSet[uId] || {}).name,
+      uNm: userSet[uId]?.name,
       plId,
       nbTracks: await postModel.countPlaylistPosts(uId, plId),
     });
