@@ -4,10 +4,17 @@ On Openwhyd, tracks are played by a 3rd-party library called [Playemjs](https://
 
 The distribuable/compiled files of Playemjs are stored in:
 
-- `/public/js/playemjs-all.js`
-- `/public/js/playemjs-min.js` (minified version of `playemjs-all.js`)
+- `/public/js/playem-all.js` (used in local environments)
+- `/public/js/playem-min.js` (minified version, used in production)
+
+They are copied from the `playemjs` dependency by the `postinstall` script of `package.json`, every time `npm ci` is run. So don't edit them: your changes would be lost.
 
 When a track is skipped, two tracks are played at the same time, or other playback problems happen on Openwhyd, it probably means that it should be fixed in Playemjs, rather than on the Openwhyd repository itself.
+
+But some of the playback code is in this repository. Check it first, as the problem may come from there:
+
+- `/public/js/whydPlayer.js`: user interface of the player, list of enabled players, Bandcamp's player (`BandcampPatchedPlayer`), and skipping of MP3 and Jamendo tracks that can't be loaded.
+- `/public/js/playem-youtube-iframe-patch.js`: YouTube's player (`YoutubeIframePlayer`). Despite its name, this file is not generated from Playemjs.
 
 In this document, my objective is to help fellow contributors on:
 
@@ -34,17 +41,15 @@ The procedure consists of the following steps:
 
 1. **Be able to reproduce the issue on Openwhyd** (from openwhyd.org and on your local dev environment) => define it as precisely as possible (i.e. context, steps, outcome, and expected outcome), with help of the person who reported the issue.
 2. **Identify this issue in the ticket management system** (i.e. Github Issues), or create it. Share data from step 1. Leave a trace that someone experienced this problem, and state your intentions. (keeping a precise history can help fix a stealthy bug)
-3. **Make sure that there is a test in the [playemjs repo](https://github.com/adrienjoly/playemjs) that fails in a matching context** (cf data from step 1), or write that test and commit it with a message like "failing test for openwhyd issue #XXX".
-4. **Make the test pass by fixing playemjs**, then -- after making sure you did not break playemjs' other tests -- commit your fix with a message like "fixed openwhyd issue #XXX".
-5. **Make sure that this fix solves the problem on Openwhyd**: in your local `playemjs` directory, run `make build`, then copy the `/dist/playemjs-*.js` files to the `/public/js` directory of your local Openwhyd repository, and test step 1's scenario.
+3. **Make sure that there is a test in the [playemjs repo](https://github.com/adrienjoly/playemjs) that fails in a matching context** (cf data from step 1), or write that test. Automated tests are in `test/test.js` (run them with `npm test`). Run `make test-web` for the ones that need a browser.
+4. **Make the test pass by fixing playemjs**, then -- after making sure you did not break playemjs' other tests -- commit your fix with a message like "fix(youtube): skip private videos", and mention the Openwhyd issue in its description. Don't commit the `dist` and `docs` directories, even if they were re-generated: the release does it.
+5. **Make sure that this fix solves the problem on Openwhyd**: in your local `playemjs` directory, run `make build`, then copy the `/dist/playem-*.js` files to the `/public/js` directory of your local Openwhyd repository, and test step 1's scenario.
 6. **If your fix solved the issue, propose it on the Playemjs repo, then upgrade Playemjs in Openwhyd**:
    - Send a pull request to the [playemjs repo](https://github.com/adrienjoly/playemjs), with a title starting with `fix:` or `feat:`. Merging it releases a new version, including the `dist` files.
-   - In the [Openwhyd repo](https://github.com/openwhyd/openwhyd), discard the files copied at step 5, run `npm install playemjs@adrienjoly/playemjs#v<version>`, then `npm ci`. The second command is needed to update `public/js/playem-*.js`: the first one does not run Openwhyd's `postinstall` script.
+   - In the [Openwhyd repo](https://github.com/openwhyd/openwhyd), discard the files copied at step 5, run `npm install playemjs@adrienjoly/playemjs#v<version>`, then `npm ci`. The second command is needed to update `playem-all.js` and `playem-min.js` in `public/js`: the first one does not run Openwhyd's `postinstall` script.
    - Check that `git diff public/js` contains your fix, commit all these changes, and send a pull request.
 7. **Go tell the person who reported the bug that you proposed a fix**, and that it should hopefully solve their problem on openwhyd.org soon (i.e. as soon as the pull request is accepted). My advice is to stay humble until you're sure that their problem is fixed, because shit happen.
 
 ## That's it for now!
-
-As stated [there](https://github.com/openwhyd/openwhyd/issues/17), I'm thinking of ways to integrate Playemjs into Openwhyd in a cleaner/safer way.
 
 If you have any constructive suggestions to make, be it on this document or on Playemjs' integration itself, please ping me! :-)
