@@ -1,3 +1,10 @@
+## [1.71.4](https://github.com/openwhyd/openwhyd/compare/v1.71.3...v1.71.4) (2027-01-02)
+
+
+### Bug Fixes
+
+* **notif:** keep notifying users when a notification or an email fails ([#1065](https://github.com/openwhyd/openwhyd/issues/1065)) ([d6a12fd](https://github.com/openwhyd/openwhyd/commit/d6a12fda92666e1aafdddd997d1654ebb32a7985)), closes [#1057](https://github.com/openwhyd/openwhyd/issues/1057)
+
 ## [1.71.3](https://github.com/openwhyd/openwhyd/compare/v1.71.2...v1.71.3) (2027-01-02)
 
 
