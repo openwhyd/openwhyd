@@ -197,7 +197,10 @@ describe('notif model, when something goes wrong', () => {
       await runBackgroundTasks();
       assert.deepEqual(emails, [email]);
       assert.equal(errors.length, 1);
-      assert.match(errors[0], new RegExp(`^\\[notif\\] ${name}, .*db error`));
+      assert.match(
+        errors[0],
+        new RegExp(String.raw`^\[notif\] ${name}, .*db error`),
+      );
     });
   }
 

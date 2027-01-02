@@ -310,7 +310,7 @@ async function updateOrInsertPost(pId, postObj) {
 exports.savePost = async function (postObj, handler) {
   const pId = postObj._id;
   if (postObj.pl && typeof postObj.pl.id !== 'number')
-    postObj.pl.id = parseInt('' + postObj.pl.id);
+    postObj.pl.id = parseInt('' + postObj.pl.id, 10);
   if (pId) delete postObj._id;
   let post;
   try {
@@ -365,7 +365,7 @@ exports.rePost = async function (pId, repostObj, handler) {
   repostObj.nbP = 0;
   delete repostObj._id;
   if (repostObj.pl && typeof repostObj.pl.id !== 'number')
-    repostObj.pl.id = parseInt('' + repostObj.pl.id);
+    repostObj.pl.id = parseInt('' + repostObj.pl.id, 10);
   let post;
   try {
     post = await updateOrInsertPost(null, repostObj);
