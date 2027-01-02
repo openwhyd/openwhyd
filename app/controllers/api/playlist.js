@@ -37,7 +37,7 @@ const USER_FACING_ERRORS = [
 /** @typedef {{ error?: string } | undefined} ActionCallbackParam */
 /** @typedef {(ActionCallbackParam) => void} ActionCallback */
 
-/** @type {Record<string, (p: ReqParams, callback: ActionCallback, features: Features) => void>} */
+/** @type {Record<string, (p: ReqParams, callback: ActionCallback, features: Features) => void | Promise<void>>} */
 exports.actions = {
   sendToUsers: notifModel.sendPlaylistToUsers,
   /**
@@ -111,7 +111,7 @@ exports.handlePostRequest = async function (
   reqParams.uId = user.id;
   reqParams.uNm = user.name;
 
-  exports.actions[reqParams.action](
+  await exports.actions[reqParams.action](
     reqParams,
     function (res, args) {
       console.log(reqParams, '=>', res);
@@ -181,12 +181,12 @@ function fetchPlaylist(p, cb) {
   );
 }
 
-exports.controller = function (request, getParams, response, features) {
+exports.controller = async function (request, getParams, response, features) {
   getParams = getParams || {};
   getParams.id = getParams.id || getParams._1;
   request.logToConsole('apiPost.controller', getParams);
   if (request.method.toLowerCase() === 'post')
-    exports.handlePostRequest(request, request.body, response, features);
+    await exports.handlePostRequest(request, request.body, response, features);
   else if (getParams.id)
     fetchPlaylist(getParams, function (playlists) {
       response.renderJSON(playlists);

@@ -163,9 +163,12 @@ exports.actions = {
       }
     }
 
+    // if the post could not be saved, postModel logs the error, then calls back without post
+    const onSaved = (post) => callback(post ?? { error: GENERIC_ERROR });
+
     async function actualInsert() {
       if (httpRequestParams.pId)
-        postModel.rePost(httpRequestParams.pId, postRequest, callback);
+        await postModel.rePost(httpRequestParams.pId, postRequest, onSaved);
       else {
         if (httpRequestParams._id) {
           // edit mode
@@ -202,7 +205,7 @@ exports.actions = {
           };
         if (!postRequest.src || !postRequest.src.id) delete postRequest.src;
 
-        postModel.savePost(postRequest, callback);
+        await postModel.savePost(postRequest, onSaved);
       }
     }
 
@@ -224,7 +227,7 @@ exports.actions = {
 
     await actualInsert();
   },
-  delete: function (p, callback) {
+  delete: async function (p, callback) {
     if (!p._id || !mongodb.isObjectId(p._id)) {
       callback?.({ error: 'invalid parameter: _id' });
       return;
@@ -233,11 +236,11 @@ exports.actions = {
       callback?.({ error: 'please login first' });
       return;
     }
-    postModel.deletePost(p._id, p.uId, function (err, result) {
+    await postModel.deletePost(p._id, p.uId, function (err, result) {
       callback(err ? { error: err } : (result || {}).pop ? result.pop() : {});
     });
   },
-  toggleLovePost: function (p, callback) {
+  toggleLovePost: async function (p, callback) {
     if (!p.pId || !mongodb.isObjectId(p.pId)) {
       callback?.({ error: 'invalid parameter: pId' });
       return;
@@ -246,22 +249,25 @@ exports.actions = {
       callback?.({ error: 'invalid parameter: uId' });
       return;
     }
-    postModel.isPostLovedByUid(p.pId, p.uId, function (loved, post) {
-      if (!post) callback({ loved: false, lovers: 0 });
-      // to prevent crash when trying to love a repost
-      else if (loved)
-        postModel.unlovePost(p.pId, p.uId, function () {
-          callback({ loved: false, lovers: (post.lov || [1]).length - 1 });
+    const { loved, post } = await new Promise((resolve) =>
+      postModel.isPostLovedByUid(p.pId, p.uId, (loved, post) =>
+        resolve({ loved, post }),
+      ),
+    );
+    // to prevent crash when trying to love a repost
+    if (!post) callback({ loved: false, lovers: 0 });
+    else if (loved)
+      await postModel.unlovePost(p.pId, p.uId, function () {
+        callback({ loved: false, lovers: (post.lov || [1]).length - 1 });
+      });
+    else
+      await postModel.lovePost(p.pId, p.uId, function () {
+        callback({
+          loved: true,
+          lovers: (post.lov || []).length + 1,
+          post: post,
         });
-      else
-        postModel.lovePost(p.pId, p.uId, function () {
-          callback({
-            loved: true,
-            lovers: (post.lov || []).length + 1,
-            post: post,
-          });
-        });
-    });
+      });
   },
   incrPlayCounter: async function (p, cb, request) {
     // TODO: prevent a user from sending many calls in a row

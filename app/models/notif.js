@@ -11,6 +11,7 @@ const mongodb = require('./mongodb.js');
 const config = require('../models/config.js');
 const notifEmails = require('../models/notifEmails.js');
 const userModel = require('./user.js');
+const { logError } = require('../lib/log-error.js');
 
 exports.userNotifsCache = {}; // uId -> { t, notifs: [pId, topic, t, lastAuthor, n] }
 
@@ -71,57 +72,45 @@ function detectTo(p) {
   }
 }
 
-function updateNotif(q, p, cb) {
+// Callers of these functions must handle the rejection of the returned promise.
+
+async function updateNotif(q, p) {
   q = q || {};
   p = p || {};
   p.$set = p.$set || {};
   p.$set.t = Math.round(Date.now() / 1000);
   const to = detectTo(p);
-  db['notif']
-    .updateOne(q, p, { upsert: true })
-    .then(
-      (res) => cb?.(res),
-      (err) => cb?.({ error: err }) ?? console.trace('updateNotif', err),
-    )
-    .finally(() => {
-      invalidateUserNotifsCache(to); // author will be invalidated later by clearUserNotifsForPost()
-    });
+  try {
+    await db['notif'].updateOne(q, p, { upsert: true });
+  } finally {
+    invalidateUserNotifsCache(to); // author will be invalidated later by clearUserNotifsForPost()
+  }
 }
 
-function insertNotif(to, p, cb) {
+/** @returns {Promise<any>} the inserted notification */
+async function insertNotif(to, p) {
   p = p || {};
   p.t = Math.round(Date.now() / 1000);
   p.uId = to.splice ? to : ['' + to];
-  db['notif']
-    .insertOne(p)
-    .then(
-      async (res) =>
-        cb?.(
-          res?.insertedId &&
-            (await db['notif'].findOne({ _id: res.insertedId })),
-        ),
-      (err) => cb?.({ error: err }) ?? console.trace('insertNotif', err),
-    )
-    .finally(() => {
-      invalidateUserNotifsCache(to); // author will be invalidated later by clearUserNotifsForPost()
-    });
+  try {
+    const { insertedId } = await db['notif'].insertOne(p);
+    return { ...p, _id: insertedId };
+  } finally {
+    invalidateUserNotifsCache(to); // author will be invalidated later by clearUserNotifsForPost()
+  }
 }
 
-function pushNotif(to, q, set, push, cb) {
+async function pushNotif(to, q, set, push) {
   set = set || {};
   set.t = Math.round(Date.now() / 1000);
   if (!(push || {}).uId) set.uId = ['' + to];
   const p = { $set: set };
   if (push) p.$push = push;
-  db['notif']
-    .updateOne(q, p, { upsert: true })
-    .then(
-      (res) => cb?.(res),
-      (err) => cb?.({ error: err }) ?? console.trace('pushNotif', err),
-    )
-    .finally(() => {
-      invalidateUserNotifsCache(to); // author will be invalidated later by clearUserNotifsForPost()
-    });
+  try {
+    await db['notif'].updateOne(q, p, { upsert: true });
+  } finally {
+    invalidateUserNotifsCache(to); // author will be invalidated later by clearUserNotifsForPost()
+  }
 }
 
 function makeLink(text, url) {
@@ -134,6 +123,7 @@ function makeLink(text, url) {
 
 const extractObjectID = (str) => str.match(/[0-9a-f]{24}/)[0];
 
+/** Callers must handle the rejection of the returned promise. */
 exports.clearUserNotifsForPost = async function (uId, pId) {
   if (!uId || !pId) return;
   const idList = [pId];
@@ -146,17 +136,18 @@ exports.clearUserNotifsForPost = async function (uId, pId) {
       ),
     );
   } catch (e) {
-    console.trace('error in clearUserNotifsForPost:', e);
+    logError(`[notif] clearUserNotifsForPost, uId: ${uId}, pId: ${pId}`, e);
   }
-  db['notif']
-    .updateOne({ _id: { $in: idList } }, { $pull: { uId: uId } })
-    .catch((err) => console.trace('clearUserNotifsForPost', err))
-    .finally(() => {
-      // remove documents with empty uid
-      db['notif']
-        .deleteMany({ _id: { $in: idList }, uId: { $size: 0 } })
-        .finally(() => invalidateUserNotifsCache(uId));
-    });
+  try {
+    await db['notif'].updateOne(
+      { _id: { $in: idList } },
+      { $pull: { uId: uId } },
+    );
+    // remove documents with empty uid
+    await db['notif'].deleteMany({ _id: { $in: idList }, uId: { $size: 0 } });
+  } finally {
+    invalidateUserNotifsCache(uId);
+  }
 };
 
 /** WARNING: for automated tests only. */
@@ -271,17 +262,23 @@ exports.getUserNotifs = async function (uid, handler) {
 // generation notification method
 
 exports.html = function (uId, html, href, img) {
-  db['notif'].insertOne({
-    t: Math.round(Date.now() / 1000),
-    uId: [uId],
-    html: html,
-    href: href,
-    img: img,
-  });
-  invalidateUserNotifsCache(uId);
+  // let the promise run in the background => no await
+  db['notif']
+    .insertOne({
+      t: Math.round(Date.now() / 1000),
+      uId: [uId],
+      html: html,
+      href: href,
+      img: img,
+    })
+    .catch((err) => logError(`[notif] html, uId: ${uId}`, err))
+    .finally(() => invalidateUserNotifsCache(uId));
 };
 
 // specific notification methods
+
+// Emails are sent even if the notification could not be saved
+const logDbError = (context) => (err) => logError(`[notif] ${context}`, err);
 
 /** @typedef {{_id: import('mongodb').ObjectId | string, eId?: string, name?: string, uId?: string}} LovablePost */
 
@@ -289,12 +286,12 @@ exports.html = function (uId, html, href, img) {
  * @param {import('mongodb').ObjectId | string} loverUid
  * @param {LovablePost} post
  */
-exports.love = async function (loverUid, post, callback) {
+exports.love = async function (loverUid, post) {
   const user = await userModel.fetchAndProcessUserById(loverUid);
   const author = await userModel.fetchAndProcessUserById(post.uId);
   if (!user) throw new Error('user not found');
   if (!author) throw new Error(`post author not found`);
-  db['notif']
+  await db['notif']
     .updateOne(
       { _id: post._id + '/loves' },
       {
@@ -310,10 +307,7 @@ exports.love = async function (loverUid, post, callback) {
       },
       { upsert: true },
     )
-    .then(
-      (res) => callback?.(null, res),
-      (err) => callback?.(err) ?? console.trace('love error:', err),
-    );
+    .catch(logDbError(`love, uId: ${loverUid}, pId: ${post._id}`));
   invalidateUserNotifsCache(post.uId); // author will be invalidated later by clearUserNotifsForPost()
   await notifEmails.sendLike(user, post, author);
 };
@@ -377,21 +371,23 @@ exports.repost = async function (reposterUid, post) {
   const reposter = await userModel.fetchAndProcessUserById(reposterUid);
   const author = await userModel.fetchAndProcessUserById(post.uId);
   if (!reposter || !author) return;
-  db['notif'].updateOne(
-    { _id: post._id + '/reposts' },
-    {
-      $set: {
-        eId: post.eId,
-        name: post.name,
-        t: Math.round(Date.now() / 1000),
-        uIdLast: reposterUid, // last reposter of this post
-        uId: [post.uId],
+  await db['notif']
+    .updateOne(
+      { _id: post._id + '/reposts' },
+      {
+        $set: {
+          eId: post.eId,
+          name: post.name,
+          t: Math.round(Date.now() / 1000),
+          uIdLast: reposterUid, // last reposter of this post
+          uId: [post.uId],
+        },
+        $push: { reposters: reposterUid },
+        $inc: { n: 1 },
       },
-      $push: { reposters: reposterUid },
-      $inc: { n: 1 },
-    },
-    { upsert: true },
-  );
+      { upsert: true },
+    )
+    .catch(logDbError(`repost, uId: ${reposterUid}, pId: ${post._id}`));
   invalidateUserNotifsCache(post.uId); // author will be invalidated later by clearUserNotifsForPost()
   await notifEmails.sendRepost(reposter, post, author /*.email*/);
 };
@@ -416,18 +412,22 @@ exports.subscribedToUser = async function (senderId, favoritedId, cb) {
   const sender = await userModel.fetchAndProcessUserById(senderId);
   const favorited = await userModel.fetchAndProcessUserById(favoritedId);
   if (sender && favorited) {
-    db['notif'].updateOne(
-      { _id: '/u/' + sender.id },
-      {
-        $set: {
-          eId: '/u/' + sender.id,
-          name: sender.name,
-          t: Math.round(Date.now() / 1000),
+    await db['notif']
+      .updateOne(
+        { _id: '/u/' + sender.id },
+        {
+          $set: {
+            eId: '/u/' + sender.id,
+            name: sender.name,
+            t: Math.round(Date.now() / 1000),
+          },
+          $push: { uId: favoritedId },
         },
-        $push: { uId: favoritedId },
-      },
-      { upsert: true },
-    );
+        { upsert: true },
+      )
+      .catch(
+        logDbError(`subscribedToUser, uId: ${senderId}, tId: ${favoritedId}`),
+      );
     invalidateUserNotifsCache(favoritedId);
     await notifEmails.sendSubscribedToUser(sender, favorited, cb); // may reject with "Permission denied, wrong credentials"
   }
@@ -442,7 +442,7 @@ exports.comment = async function (post, comment, cb) {
   else if (commentUser.id == post.uId)
     cb && cb(/* user commented his own post => no notif */);
   else {
-    pushNotif(
+    await pushNotif(
       post.uId,
       { _id: '' + post._id + '/comments' },
       {
@@ -454,10 +454,8 @@ exports.comment = async function (post, comment, cb) {
         href: '/c/' + post._id,
       },
       null,
-      async function () {
-        await notifEmails.sendComment(post, comment, cb);
-      },
-    );
+    ).catch(logDbError(`comment, uId: ${comment.uId}, pId: ${post._id}`));
+    await notifEmails.sendComment(post, comment, cb);
   }
 };
 
@@ -468,20 +466,15 @@ exports.mention = async function (post, comment, mentionedUid, cb) {
   if (!commentUser || !mentionedUid || !post.name)
     cb && cb({ error: 'incomplete call parameters to notif.mention' });
   else {
-    insertNotif(
-      mentionedUid,
-      {
-        html:
-          makeLink(commentUser.name, '/u/' + commentUser.id) +
-          ' mentionned you about ' +
-          makeLink(post.name, '/c/' + post._id),
-        img: '/img/u/' + comment.uId,
-        href: '/c/' + post._id,
-      },
-      async function () {
-        await notifEmails.sendMention(mentionedUid, post, comment, cb);
-      },
-    );
+    await insertNotif(mentionedUid, {
+      html:
+        makeLink(commentUser.name, '/u/' + commentUser.id) +
+        ' mentionned you about ' +
+        makeLink(post.name, '/c/' + post._id),
+      img: '/img/u/' + comment.uId,
+      href: '/c/' + post._id,
+    }).catch(logDbError(`mention, uId: ${mentionedUid}, pId: ${post._id}`));
+    await notifEmails.sendMention(mentionedUid, post, comment, cb);
   }
 };
 
@@ -494,7 +487,7 @@ exports.commentReply = async function (post, comment, repliedUid, cb) {
   else if (commentUser.id == repliedUid)
     cb && cb(/* user replied to his own comment => no notif */);
   else {
-    updateNotif(
+    await updateNotif(
       { _id: '' + post._id + '/replies' },
       {
         $set: {
@@ -507,31 +500,31 @@ exports.commentReply = async function (post, comment, repliedUid, cb) {
         },
         $addToSet: { uId: repliedUid },
       },
-      async function () {
-        await notifEmails.sendCommentReply(post, comment, repliedUid, cb);
-      },
-    );
+    ).catch(logDbError(`commentReply, uId: ${repliedUid}, pId: ${post._id}`));
+    await notifEmails.sendCommentReply(post, comment, repliedUid, cb);
   }
 };
 
 exports.inviteAccepted = function (inviterId, newUser) {
   if (!inviterId || !newUser || !newUser.name || !newUser.id) return; // cb && cb({error:"invalid parameters"});
-  insertNotif(
-    inviterId,
-    {
-      html:
-        'Your friend ' +
-        makeLink(newUser.name, '/u/' + newUser.id) +
-        ' accepted your invite',
-      img: '/img/u/' + newUser.id,
-      href: '/u/' + newUser.id,
-    },
-    function () {},
-  );
-  notifEmails.sendInviteAccepted(inviterId, newUser);
+  // let the promises run in the background => no await
+  insertNotif(inviterId, {
+    html:
+      'Your friend ' +
+      makeLink(newUser.name, '/u/' + newUser.id) +
+      ' accepted your invite',
+    img: '/img/u/' + newUser.id,
+    href: '/u/' + newUser.id,
+  }).catch(logDbError(`inviteAccepted, uId: ${inviterId}`));
+  notifEmails
+    .sendInviteAccepted(inviterId, newUser)
+    .catch((err) =>
+      logError(`[notif] sendInviteAccepted, uId: ${inviterId}`, err),
+    );
 };
 
-exports.sendTrackToUsers = function (p, cb) {
+/** Callers must handle the rejection of the returned promise, e.g. in case of database error. */
+exports.sendTrackToUsers = async function (p, cb) {
   const fieldCheck = snip.checkMistypedFields(p, {
     uId: 'string', // id of the sender
     uNm: 'string', // name of the sender
@@ -550,13 +543,13 @@ exports.sendTrackToUsers = function (p, cb) {
     html: makeLink(p.uNm, '/u/' + p.uId) + ' sent you a track',
   };
   //updateNotif({_id: p.pId+"/sent"}, { $set: payload, $addToSet: {uId:{$each:p.uidList}} }, function(res){
-  insertNotif(p.uidList, payload, function (res) {
-    // no email to send
-    cb && cb(res);
-  });
+  const res = await insertNotif(p.uidList, payload);
+  // no email to send
+  cb && cb(res);
 };
 
-exports.sendPlaylistToUsers = function (p, cb) {
+/** Callers must handle the rejection of the returned promise, e.g. in case of database error. */
+exports.sendPlaylistToUsers = async function (p, cb) {
   const fieldCheck = snip.checkMistypedFields(p, {
     uId: 'string', // id of the sender
     uNm: 'string', // name of the sender
@@ -575,8 +568,7 @@ exports.sendPlaylistToUsers = function (p, cb) {
     uIdLast: p.uId,
     html: makeLink(p.uNm, '/u/' + p.uId) + ' sent you a playlist',
   };
-  insertNotif(p.uidList, payload, function (res) {
-    // no email to send
-    cb && cb(res);
-  });
+  const res = await insertNotif(p.uidList, payload);
+  // no email to send
+  cb && cb(res);
 };

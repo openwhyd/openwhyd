@@ -104,17 +104,12 @@ async function postTrack(user, postTrackRequest) {
   };
 
   // store the post in DB + search index
-  const posted = await new Promise((resolve, reject) =>
-    postModel.savePost(
-      postDocument,
-      (res) =>
-        res
-          ? resolve(res)
-          : reject(
-              makeLoggedUnexpectedError(),
-            ) /* savePost() logs database errors */,
-    ),
-  );
+  /** @type {any} */
+  let posted;
+  await postModel.savePost(postDocument, (res) => {
+    posted = res;
+  });
+  if (!posted) throw makeLoggedUnexpectedError(); // savePost() already logged the error
   return { url: `${process.env.WHYD_URL_PREFIX}/c/${posted._id}` };
 }
 
