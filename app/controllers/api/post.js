@@ -263,7 +263,7 @@ exports.actions = {
         });
     });
   },
-  incrPlayCounter: function (p, cb, request) {
+  incrPlayCounter: async function (p, cb, request) {
     // TODO: prevent a user from sending many calls in a row
     if (!p.uId) return cb && cb({ error: 'not logged in' });
     if (!p.pId || !mongodb.isObjectId(p.pId))
@@ -307,8 +307,10 @@ exports.actions = {
           );
       }
     }
-    if (p.logData.err) postModel.fetchPostById(p.pId, callbackAndLogPlay);
-    else postModel.incrPlayCounter(p.pId, callbackAndLogPlay);
+    const post = p.logData.err
+      ? await fetchPostById(p.pId)
+      : await postModel.incrPlayCounter(p.pId);
+    callbackAndLogPlay(post);
   },
   scrobble: async function (p, cb) {
     if (!p.uId) return cb && cb({ error: 'not logged in' });

@@ -635,11 +635,18 @@ describe(`post api`, function () {
       await insertPost(postId, { nbP: 0 });
 
       // When requesting to increase the play counter for that post
-      await callPostApi({ action: 'incrPlayCounter', pId: postId });
+      const { body } = await callPostApi({
+        action: 'incrPlayCounter',
+        pId: postId,
+      });
 
       // Then the number of plays of that post is 1
       const [postAfter] = await openwhyd.dumpCollection('post');
       assert.equal(postAfter.nbP, 1);
+      // And the updated post is returned
+      const { result } = JSON.parse(body);
+      assert.equal(result._id, postId);
+      assert.equal(result.nbP, 1);
     });
   });
 

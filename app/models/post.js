@@ -411,21 +411,17 @@ exports.deletePost = function (pId, uId, handler) {
   });
 };
 
-exports.incrPlayCounter = function (pId, cb) {
-  let _id;
-  try {
-    _id = ObjectId('' + pId);
-    if (!_id) throw new Error('empty ObjectId');
-  } catch (err) {
-    cb();
-  }
-  mongodb.collections['post'].updateOne({ _id }, { $inc: { nbP: 1 } }).then(
-    async (/*updateRes*/) => {
-      await new Promise((resolve) => exports.fetchPostById(pId, resolve));
-      cb?.({});
-    },
-    (err) => cb?.(err) ?? console.trace('incrPlayCounter', err),
+/**
+ * Increments the number of plays of a post.
+ * @param {string} pId
+ * @returns {Promise<any>} the updated post, or a falsy value if it was not found or could not be fetched
+ */
+exports.incrPlayCounter = async function (pId) {
+  await mongodb.collections['post'].updateOne(
+    { _id: ObjectId('' + pId) },
+    { $inc: { nbP: 1 } },
   );
+  return new Promise((resolve) => exports.fetchPostById(pId, resolve));
 };
 
 // wrappers for playlists

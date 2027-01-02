@@ -299,6 +299,114 @@ describe('legacy API endpoints, when something goes wrong', () => {
       });
     }
 
+    describe('"incrPlayCounter" action', () => {
+      const playedPost = {
+        ...dbPost,
+        eId: '/yt/abc',
+        name: 'some artist - some title',
+      };
+      /** @type {any} */
+      let analytics;
+      /** @type {any} */
+      let lastFm;
+      /** @type {any} */
+      let originalAddPlay;
+      /** @type {any} */
+      let originalUpdateNowPlaying;
+      /** @type {any[]} */
+      let plays;
+      /** @type {any[]} */
+      let updates;
+      /** @type {Promise<any>} */
+      let nowPlaying;
+
+      beforeEach(() => {
+        // loaded here because they depend on the env vars that are set in before()
+        analytics = require('../../app/models/analytics.js');
+        ({ lastFm } = require('../../app/controllers/api/lastFm.js'));
+        originalAddPlay = analytics.addPlay;
+        originalUpdateNowPlaying = lastFm.updateNowPlaying;
+        plays = [];
+        updates = [];
+        analytics.addPlay = (play) => plays.push(play);
+        nowPlaying = new Promise((resolve) => {
+          lastFm.updateNowPlaying = resolve;
+        });
+        setCollections({
+          post: {
+            findOne: async () => ({ ...playedPost }),
+            updateOne: async (...args) => updates.push(args),
+          },
+          user: {
+            findOne: async () => ({ _id: uId, lastFm: { sk: 'session key' } }),
+          },
+        });
+      });
+
+      afterEach(() => {
+        analytics.addPlay = originalAddPlay;
+        lastFm.updateNowPlaying = originalUpdateNowPlaying;
+      });
+
+      it('returns the post, logs the play and updates "now playing" on Last.fm', async () => {
+        const response = await post('/api/post', {
+          action: 'incrPlayCounter',
+          pId: postId,
+          duration: 123,
+        }).expect(200);
+        assert.deepEqual(response.body, { result: playedPost });
+        assert.equal(updates.length, 1);
+        assert.deepEqual(updates[0][1], { $inc: { nbP: 1 } });
+        assert.equal(plays.length, 1);
+        const { eId, pId, uId: playerId, own } = plays[0];
+        assert.deepEqual(
+          { eId, pId, playerId, own },
+          { eId: '/yt/abc', pId: postId, playerId: uId, own: false },
+        );
+        assert.deepEqual(await nowPlaying, {
+          sk: 'session key',
+          artist: 'some artist',
+          track: 'some title',
+          duration: 123,
+        });
+        assert.deepEqual(errors, []);
+      });
+
+      it('logs the play without counting it, when the track could not be played', async () => {
+        await request(app)
+          .post('/api/post')
+          .send({
+            action: 'incrPlayCounter',
+            pId: postId,
+            logData: { err: { code: 150 } },
+          })
+          .timeout(1000)
+          .expect(200, { result: playedPost });
+        assert.equal(updates.length, 0);
+        assert.equal(plays.length, 1);
+        assert.deepEqual(plays[0].err, { code: 150 });
+      });
+
+      it('does not log any play when the post does not exist', async () => {
+        mongodb.collections.post.findOne = async () => null;
+        await post('/api/post', {
+          action: 'incrPlayCounter',
+          pId: postId,
+        }).expect(200, { result: null });
+        assert.equal(plays.length, 0);
+      });
+
+      it('responds 500 without details when the database fails', async () => {
+        mongodb.collections.post.updateOne = dbError;
+        const response = await post('/api/post', {
+          action: 'incrPlayCounter',
+          pId: postId,
+        }).expect(500);
+        assertGenericError(response, /^\[http\] POST \/api\/post ERROR/);
+        assert.equal(plays.length, 0);
+      });
+    });
+
     it('responds 500 to "scrobble" when the user cannot be fetched', async () => {
       setCollections({
         post: { findOne: async () => ({ ...dbPost, name: 'artist - title' }) },
