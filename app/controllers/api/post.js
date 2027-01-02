@@ -12,6 +12,7 @@ const notifModel = require('../../models/notif.js');
 const followModel = require('../../models/follow.js');
 const commentModel = require('../../models/comment.js');
 const { GENERIC_ERROR } = require('./safeApiErrors.js');
+const { logError } = require('../../lib/log-error.js');
 const analytics = require('../../models/analytics.js');
 const lastFm = require('./lastFm.js').lastFm;
 
@@ -36,20 +37,34 @@ function getBrowserVersionFromUserAgent(ua) {
   }
 }
 
-function fetchSubscribedUsers(uidList, uid, cb) {
-  followModel.fetch(
-    { uId: uid, tId: { $in: uidList } },
-    null,
-    function (results) {
-      const uidSet = {};
-      for (const i in results) uidSet[results[i].tId] = results[i];
-      cb(uidSet);
-    },
-  );
+/** @returns {Promise<any>} the post, or a falsy value if it was not found or could not be fetched */
+const fetchPostById = (pId) =>
+  new Promise((resolve) => postModel.fetchPostById(pId, resolve));
+
+/** @param {string} uId */
+async function fetchLastFmSessionKey(uId) {
+  /** @type {any} */
+  const user = await userModel.fetchAndProcessUserById(uId);
+  return user?.lastFm?.sk ?? null;
+}
+
+/** Returns the name and bio of each user, and whether they are followed by `uid`. */
+async function fetchUsersWithSubscription(uidList, uid) {
+  const subscriptions = await followModel.fetch({
+    uId: uid,
+    tId: { $in: uidList },
+  });
+  const subscribedUids = new Set(subscriptions.map(({ tId }) => tId));
+  const users = uidList.map((id) => ({
+    id,
+    subscribed: subscribedUids.has(id),
+  }));
+  await userModel.fetchUserBios(users); // adds name and bio
+  return users;
 }
 
 const publicActions = {
-  lovers: function (p, callback) {
+  lovers: async function (p, callback) {
     if (!p.pId || !mongodb.isObjectId(p.pId)) {
       callback?.({ error: 'invalid parameter: pId' });
       return;
@@ -58,27 +73,11 @@ const publicActions = {
       callback?.({ error: 'invalid parameter: uId' });
       return;
     }
-    postModel.fetchPostById(p.pId, function (post) {
-      const lovers = [];
-      if (post && post.lov)
-        fetchSubscribedUsers(post.lov, p.uId, async function (subscrUidSet) {
-          for (const i in post.lov) {
-            lovers.push({
-              id: /*"/u/"+*/ post.lov[i],
-              // name: await userModel.fetchUserNameById(post.lov[i]), // added by fetchUserBios()
-              subscribed: !!subscrUidSet[post.lov[i]],
-            });
-          }
-          userModel.fetchUserBios(lovers, function () {
-            console.log('lovers', lovers);
-            callback(lovers);
-          });
-        });
-      else callback(lovers);
-    });
+    const post = await fetchPostById(p.pId);
+    callback(await fetchUsersWithSubscription(post?.lov ?? [], p.uId));
   },
 
-  reposts: function (p, callback) {
+  reposts: async function (p, callback) {
     if (!p.pId || !mongodb.isObjectId(p.pId)) {
       callback?.({ error: 'invalid parameter: pId' });
       return;
@@ -87,34 +86,13 @@ const publicActions = {
       callback?.({ error: 'invalid parameter: uId' });
       return;
     }
-    postModel.fetchPosts(
-      { 'repost.pId': p.pId },
-      null,
-      null,
-      function (results) {
-        const reposts = [];
-        if (results) {
-          const repostUids = [];
-          for (const i in results) repostUids.push(results[i].uId);
-          fetchSubscribedUsers(
-            repostUids,
-            p.uId,
-            async function (subscrUidSet) {
-              for (const i in results) {
-                reposts.push({
-                  id: /*"/u/"+*/ results[i].uId,
-                  // name: await userModel.fetchUserNameById(results[i].uId), // added by fetchUserBios()
-                  subscribed: !!subscrUidSet[results[i].uId],
-                });
-              }
-              userModel.fetchUserBios(reposts, function () {
-                callback(reposts);
-              });
-            },
-          );
-        } else callback(reposts);
-      },
-    );
+    /** @type {any[]} */
+    let reposts = [];
+    await postModel.fetchPosts({ 'repost.pId': p.pId }, null, null, (posts) => {
+      reposts = posts;
+    });
+    const uidList = reposts.map(({ uId }) => uId);
+    callback(await fetchUsersWithSubscription(uidList, p.uId));
   },
 };
 
@@ -314,41 +292,40 @@ exports.actions = {
       });
       if (p.duration > 0) post.duration = p.duration;
       if (!p.logData.err) {
-        userModel.fetchAndProcessUserById(p.uId).then((user) => {
-          // @ts-ignore
-          const lastFmSessionKey = user && user.lastFm ? user.lastFm.sk : null;
-          lastFm.updateNowPlaying2(post, lastFmSessionKey, function () {
-            //console.log("-> last fm response", res);
-          });
-        });
+        // the response was already sent => run in the background
+        fetchLastFmSessionKey(p.uId)
+          .then((lastFmSessionKey) => {
+            lastFm.updateNowPlaying2(post, lastFmSessionKey, function () {
+              //console.log("-> last fm response", res);
+            });
+          })
+          .catch((err) =>
+            logError(
+              `[api.post] updateNowPlaying, uId: ${p.uId}, pId: ${p.pId}`,
+              err,
+            ),
+          );
       }
     }
     if (p.logData.err) postModel.fetchPostById(p.pId, callbackAndLogPlay);
     else postModel.incrPlayCounter(p.pId, callbackAndLogPlay);
   },
-  scrobble: function (p, cb) {
+  scrobble: async function (p, cb) {
     if (!p.uId) return cb && cb({ error: 'not logged in' });
     if (!p.pId || !mongodb.isObjectId(p.pId)) {
       cb?.({ error: 'invalid parameter: pId' });
       return;
     }
-    postModel.fetchPostById(p.pId, function (r) {
-      if (!r) return cb && cb({ error: 'missing track' });
-      userModel.fetchAndProcessUserById(p.uId).then((user) => {
-        // @ts-ignore
-        const lastFmSessionKey = user && user.lastFm ? user.lastFm.sk : null;
-        lastFm.scrobble2(
-          r && r.name,
-          lastFmSessionKey,
-          p.uId == r.uId,
-          p.timestamp,
-          function (res) {
-            //console.log("-> last fm response", res);
-            cb && cb(res);
-          },
-        );
-      });
-    });
+    const post = await fetchPostById(p.pId);
+    if (!post) return cb?.({ error: 'missing track' });
+    const lastFmSessionKey = await fetchLastFmSessionKey(p.uId);
+    lastFm.scrobble2(
+      post.name,
+      lastFmSessionKey,
+      p.uId == post.uId,
+      p.timestamp,
+      (res) => cb?.(res),
+    );
   },
 };
 

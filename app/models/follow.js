@@ -34,6 +34,7 @@ function transformSubscriberArray(results) {
   return results;
 }
 
+/** Callers must handle the rejection of the returned promise: `callback` is not called if the query fails. */
 async function fetchArray(query = {}, options, callback) {
   if (typeof query.uId == 'string' && query.uId.indexOf('/u/') == 0)
     console.error('warning: found uId with /u/ prefix');
@@ -46,7 +47,8 @@ async function fetchArray(query = {}, options, callback) {
   const results = await mongodb.collections[COLNAME].find(query, options || {})
     .project(fields ?? {})
     .toArray();
-  callback(results);
+  callback?.(results);
+  return results;
 }
 
 exports.get = function (followObj, dbHandler) {
@@ -74,7 +76,7 @@ exports.remove = function (uId, tId, dbHandler) {
 };
 
 exports.fetch = function (q, options, callback) {
-  fetchArray(q, options, callback);
+  return fetchArray(q, options, callback);
 };
 
 exports.remove = function (uId, tId, dbHandler) {
@@ -163,7 +165,7 @@ exports.fetchFollowing = function (uId, options, cb) {
   options.sort = options.sort || [['_id', 'desc']];
   options.fields = options.fields || { _id: 0, tId: 1, tNm: 1 };
   options.limit = options.limit || 50;
-  fetchArray({ uId: uId }, options, cb);
+  return fetchArray({ uId: uId }, options, cb);
 };
 
 exports.fetchFollowers = function (uId, options, cb) {
@@ -171,5 +173,5 @@ exports.fetchFollowers = function (uId, options, cb) {
   options.sort = options.sort || [['_id', 'desc']];
   options.fields = options.fields || { _id: 0, uId: 1, uNm: 1 };
   options.limit = options.limit || 50;
-  fetchArray({ tId: uId }, options, cb);
+  return fetchArray({ tId: uId }, options, cb);
 };

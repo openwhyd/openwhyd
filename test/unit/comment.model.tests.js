@@ -4,6 +4,7 @@ const assert = require('node:assert');
 
 const mongodb = require('../../app/models/mongodb.js');
 const commentModel = require('../../app/models/comment.js');
+const notifModel = require('../../app/models/notif.js');
 
 describe('comment model', () => {
   const originalCollections = { ...mongodb.collections };
@@ -73,6 +74,57 @@ describe('comment model', () => {
       pId,
       text: 'hello',
     });
+  });
+
+  it('notifies each concerned user once, even if a notification fails', async () => {
+    const [mentioned, author, commenter] = [1, 2, 3].map(
+      (i) => `507f1f77bcf86cd79943900${i}`,
+    );
+    Object.assign(mongodb.collections.post, {
+      findOne: async () => ({ _id: pId, uId: author, name: 'track' }),
+    });
+    Object.assign(mongodb.collections.comment, {
+      find: () => ({
+        project: () => ({
+          toArray: async () =>
+            [author, commenter, commenter, mentioned].map((uId) => ({ uId })),
+        }),
+      }),
+    });
+    const calls = [];
+    const errors = [];
+    const originalNotifModel = { ...notifModel };
+    const originalConsoleError = console.error;
+    Object.assign(notifModel, {
+      mention: async (post, comment, uId) => {
+        calls.push(['mention', uId]);
+        throw new Error('db error');
+      },
+      comment: async (post) => {
+        calls.push(['comment', post.uId]);
+        throw new Error('db error');
+      },
+      commentReply: async (post, comment, uId, cb) => {
+        calls.push(['commentReply', uId]);
+        cb();
+      },
+    });
+    console.error = (message) => errors.push(message);
+    try {
+      await insert(`hello @[Someone](user:${mentioned})`);
+      await new Promise((resolve) => setTimeout(resolve, 50)); // let notifyUsers() run in the background
+    } finally {
+      console.error = originalConsoleError;
+      Object.assign(notifModel, originalNotifModel);
+    }
+    assert.deepEqual(calls, [
+      ['mention', mentioned],
+      ['comment', author],
+      ['commentReply', commenter],
+    ]);
+    assert.equal(errors.length, 2);
+    assert.match(errors[0], /notify mentioned user.*db error/);
+    assert.match(errors[1], /notify post author.*db error/);
   });
 
   it('rejects comments of more than 5000 characters', async () => {

@@ -5,11 +5,13 @@
  */
 
 const notifModel = require('../../models/notif');
+const { logError } = require('../../lib/log-error.js');
 //var formidable = require('formidable'); // for POST request handling
 
-exports.handlePostRequest = function (request, postParams, response) {
+exports.handlePostRequest = async function (request, postParams, response) {
   request.logToConsole('notif.controller', postParams);
 
+  const uId = request.getUid();
   switch (postParams.action) {
     case 'test':
       var TEST_USER = {
@@ -17,20 +19,31 @@ exports.handlePostRequest = function (request, postParams, response) {
         id: '000000000000',
         name: 'test user',
       };
-      notifModel.subscribedToUser(TEST_USER.id, request.getUid(), function () {
-        response.renderJSON({ ok: true });
-      });
+      // don't rely on the callback: it's not called if one of the users is not found
+      await notifModel.subscribedToUser(TEST_USER.id, uId);
+      response.renderJSON({ ok: true });
       break;
     case 'deleteAll':
-      notifModel.clearUserNotifs(request.getUid());
+      // can take time for users who have many notifications => respond without waiting
+      notifModel
+        .clearUserNotifs(uId)
+        .catch((err) => logError(`[api.notif] deleteAll, uId: ${uId}`, err));
       response.renderJSON({ ok: true });
       break;
     case 'delete':
-      notifModel.clearUserNotifsForPost(request.getUid(), postParams.pId);
+      notifModel
+        .clearUserNotifsForPost(uId, postParams.pId)
+        .catch((err) =>
+          logError(
+            `[api.notif] delete, uId: ${uId}, pId: ${postParams.pId}`,
+            err,
+          ),
+        );
       response.renderJSON({ ok: true });
       break;
     default:
       console.log('warning: unrecognized action');
+      response.badRequest();
   }
 };
 
@@ -40,9 +53,6 @@ exports.controller = async function (req, reqParams, res) {
   if (!user) return res.legacyRender(); // replace by render(null) if user not logged
 
   if (req.method.toLowerCase() === 'post') {
-    exports.handlePostRequest(req, req.body, res);
-  } else
-    notifModel.getUserNotifs(user.id, function (notifs) {
-      res.renderJSON(notifs);
-    });
+    await exports.handlePostRequest(req, req.body, res);
+  } else res.renderJSON(await notifModel.getUserNotifs(user.id));
 };
