@@ -409,6 +409,100 @@ describe('legacy API endpoints, when something goes wrong', () => {
       });
     });
 
+    for (const [action, lov] of [
+      ['loving', []],
+      ['unloving', [uId]],
+    ]) {
+      it(`responds 500 when the database fails while ${action} a post`, async () => {
+        setCollections({
+          post: {
+            findOne: async () => ({ ...dbPost, lov }),
+            updateOne: dbError,
+          },
+        });
+        const response = await post('/api/post', {
+          action: 'toggleLovePost',
+          pId: postId,
+        }).expect(500);
+        assertGenericError(response, /^\[http\] POST \/api\/post ERROR/);
+      });
+    }
+
+    it('responds to "toggleLovePost", even if the activity cannot be saved', async () => {
+      notifModel.love = async () => {};
+      setCollections({
+        post: {
+          findOne: async () => ({ ...dbPost, lov: [] }),
+          updateOne: async () => ({}),
+        },
+        user: { findOne: async () => ({ name: 'test user' }) },
+        activity: { insertOne: dbError },
+      });
+      const response = await post('/api/post', {
+        action: 'toggleLovePost',
+        pId: postId,
+      }).expect(200);
+      assert.equal(response.body.loved, true);
+      assert.equal(response.body.lovers, 1);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      assert.equal(errors.length, 1);
+      assert.match(errors[0], /updateLikeActivity.*db error/);
+    });
+
+    for (const { name, params } of [
+      { name: 'posting', params: { eId: '/yt/abc', name: 'track' } },
+      {
+        name: 'editing',
+        params: { _id: postId, eId: '/yt/abc', name: 'track' },
+      },
+      { name: 'reposting', params: { pId: postId } },
+    ]) {
+      it(`responds with a generic error when ${name} a track fails`, async () => {
+        setCollections({
+          post: {
+            findOne: async () => ({ ...dbPost, uId }),
+            insertOne: dbError,
+            updateOne: dbError,
+          },
+        });
+        const response = await request(app)
+          .post('/api/post')
+          .send({ action: 'insert', ...params })
+          .timeout(1000)
+          .expect(400);
+        assertGenericError(response, /^\[post\] (savePost|rePost), /);
+      });
+    }
+
+    it('responds 500 when a post cannot be deleted', async () => {
+      setCollections({
+        post: {
+          findOne: async () => ({ ...dbPost, uId }),
+          deleteOne: dbError,
+        },
+      });
+      const response = await post('/api/post', {
+        action: 'delete',
+        _id: postId,
+      }).expect(500);
+      assertGenericError(response, /^\[http\] POST \/api\/post ERROR/);
+    });
+
+    for (const { endpoint, params } of [
+      { endpoint: '/api/post', params: { pId: postId } },
+      { endpoint: '/api/playlist', params: { plId: `${uId}_0` } },
+    ]) {
+      it(`responds 500 without details when ${endpoint} cannot send to users`, async () => {
+        setCollections({ notif: { insertOne: dbError } });
+        const response = await request(app)
+          .post(endpoint)
+          .send({ action: 'sendToUsers', uidList: [otherUId], ...params })
+          .timeout(1000)
+          .expect(500);
+        assertGenericError(response, /^\[http\] POST .* ERROR/);
+      });
+    }
+
     it('responds 500 to "scrobble" when the user cannot be fetched', async () => {
       setCollections({
         post: { findOne: async () => ({ ...dbPost, name: 'artist - title' }) },

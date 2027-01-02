@@ -108,7 +108,7 @@ exports.fetchPosts = async function (query, params, options, handler) {
 
 exports.fetchAll = function (handler, after, limit) {
   console.log('post.fetchAll... after=', after);
-  exports.fetchPosts(
+  return exports.fetchPosts(
     {},
     {},
     { limit: limit, after: after /*, before:before*/ },
@@ -122,7 +122,7 @@ exports.fetchByAuthorsOld = function (uidList, options, handler) {
     uId: { $in: uidList },
     'repost.uId': { $nin: uidList },
   };
-  exports.fetchPosts(
+  return exports.fetchPosts(
     query,
     {},
     { after: options.after, before: options.before, limit: options.limit },
@@ -166,7 +166,7 @@ exports.fetchRepostsFromMe = function (uid, options, handler) {
     uId: { $nin: ['' + uid] },
     'repost.uId': '' + uid,
   };
-  exports.fetchPosts(
+  return exports.fetchPosts(
     query,
     {},
     {
@@ -225,21 +225,27 @@ async function setPostLove(collection, pId, uId, state, handler) {
     );
   }
   handler?.(post);
-  if (state)
-    activityModel.addLikeByPost(post, {
-      id: uId,
-      name: await fetchUserNameById(uId),
-    });
-  else activityModel.removeLike(pId, uId);
+  // let the promise run in the background => no await
+  updateLikeActivity(post, pId, uId, state).catch((err) =>
+    logError(`[post] updateLikeActivity, uId: ${uId}, pId: ${pId}`, err),
+  );
 }
 
-exports.lovePost = function (pId, uId, handler) {
-  setPostLove(mongodb.collections['post'], pId, uId, true, handler);
-};
+async function updateLikeActivity(post, pId, uId, state) {
+  if (!state) await activityModel.removeLike(pId, uId);
+  else if (post) {
+    const name = await fetchUserNameById(uId);
+    await activityModel.addLikeByPost(post, { id: uId, name });
+  }
+}
 
-exports.unlovePost = function (pId, uId, handler) {
+/** Callers must handle the rejection of the returned promise, e.g. in case of database error. */
+exports.lovePost = (pId, uId, handler) =>
+  setPostLove(mongodb.collections['post'], pId, uId, true, handler);
+
+/** Callers must handle the rejection of the returned promise, e.g. in case of database error. */
+exports.unlovePost = (pId, uId, handler) =>
   setPostLove(mongodb.collections['post'], pId, uId, false, handler);
-};
 
 exports.countLovedPosts = function (uid, callback) {
   db['post'].countDocuments({ lov: '' + uid }).then(
@@ -251,19 +257,18 @@ exports.countLovedPosts = function (uid, callback) {
   );
 };
 
-function notifyMentionedUsers(post, cb) {
-  const mentionedUsers = snip.extractMentions(post.text),
-    comment = { uId: post.uId, uNm: post.uNm };
-  if (mentionedUsers.length) {
-    // notif mentioned users
-    snip.forEachArrayItem(
-      mentionedUsers,
-      function (mentionedUid, next) {
-        notifModel.mention(post, comment, mentionedUid, next);
-      },
-      cb,
-    );
-  }
+/** Notifies users in the background. */
+function notifyMentionedUsers(post) {
+  const comment = { uId: post.uId, uNm: post.uNm };
+  for (const mentionedUid of snip.extractMentions(post.text))
+    notifModel
+      .mention(post, comment, mentionedUid)
+      .catch((err) =>
+        logError(
+          `[post] notify mentioned user ${mentionedUid}, pId: ${post._id}`,
+          err,
+        ),
+      );
 }
 
 /**
@@ -274,59 +279,64 @@ function getLoggableEid(eId) {
   return typeof eId === 'string' ? eId.split(/[?#]/)[0] : undefined;
 }
 
-exports.savePost = function (postObj, handler) {
-  const pId = postObj._id;
-  async function whenDone(error, result) {
-    if (error || !result) {
-      logError(
-        `[post] savePost, uId: ${postObj.uId}, eId: ${getLoggableEid(postObj.eId)}`,
-        error,
-      );
-      handler();
-    } else {
-      if (Array.isArray(result)) result = result[0];
-      console.log(
-        '[post] savePost',
-        // JSON escapes line breaks, as legacy endpoints don't validate eId
-        JSON.stringify({
-          uId: postObj.uId,
-          eId: getLoggableEid(postObj.eId),
-          pId: result._id,
-        }),
-      );
-      const post = await mongodb.collections['post'].findOne({
-        _id: ObjectId('' + result._id),
-      });
-      searchModel.indexTyped('post', post);
-      post.isNew = !pId;
-      if (post.isNew) notif.post(post);
-      notifyMentionedUsers(post);
-      handler(post);
-    }
+/** @returns {Promise<any>} the post, or a falsy value if it was not found or could not be fetched */
+const fetchPost = (pId) =>
+  new Promise((resolve) => exports.fetchPostById(pId, resolve));
+
+/** Updates or inserts a post in the db, and returns its latest version. */
+async function updateOrInsertPost(pId, postObj) {
+  const collection = mongodb.collections['post'];
+  if (!pId) {
+    const { insertedId } = await collection.insertOne(postObj);
+    // the post was saved => don't fail if it can't be fetched, otherwise users may post it again
+    return (await fetchPost(insertedId)) ?? { ...postObj, _id: insertedId };
   }
+  const _id = ObjectId('' + pId);
+  const update = { $set: postObj };
+  if (postObj.pl == null || isNaN(postObj.pl.id)) {
+    delete update.$set.pl;
+    update.$unset = { pl: 1 };
+  }
+  await collection.updateOne({ _id }, update);
+  const post = await collection.findOne({ _id });
+  if (!post) throw new Error('post not found');
+  return post;
+}
+
+/**
+ * Calls `handler` with the saved post, or without parameter if it could not be saved.
+ * Callers must handle the rejection of the returned promise.
+ */
+exports.savePost = async function (postObj, handler) {
+  const pId = postObj._id;
   if (postObj.pl && typeof postObj.pl.id !== 'number')
-    postObj.pl.id = parseInt('' + postObj.pl.id);
-  if (pId) {
-    delete postObj._id;
-    const update = { $set: postObj };
-    if (postObj.pl == null || isNaN(postObj.pl.id)) {
-      delete update.$set.pl;
-      update.$unset = { pl: 1 };
-    }
-    mongodb.collections['post']
-      .updateOne({ _id: ObjectId('' + pId) }, update)
-      .catch((error) => console.trace('post update error', error))
-      .finally(() => {
-        mongodb.collections['post'].findOne({ _id: ObjectId('' + pId) }).then(
-          (res) => whenDone(null, res),
-          (err) => whenDone(err),
-        );
-      });
-  } else
-    mongodb.collections['post'].insertOne(postObj).then(
-      (res) => whenDone(null, { _id: res.insertedId }),
-      (err) => whenDone(err, {}),
+    postObj.pl.id = Number.parseInt('' + postObj.pl.id, 10);
+  if (pId) delete postObj._id;
+  let post;
+  try {
+    post = await updateOrInsertPost(pId, postObj);
+  } catch (err) {
+    logError(
+      `[post] savePost, uId: ${postObj.uId}, eId: ${getLoggableEid(postObj.eId)}`,
+      err,
     );
+    handler();
+    return;
+  }
+  console.log(
+    '[post] savePost',
+    // JSON escapes line breaks, as legacy endpoints don't validate eId
+    JSON.stringify({
+      uId: postObj.uId,
+      eId: getLoggableEid(postObj.eId),
+      pId: post._id,
+    }),
+  );
+  searchModel.indexTyped('post', post);
+  post.isNew = !pId;
+  if (post.isNew) notif.post(post);
+  notifyMentionedUsers(post);
+  handler(post);
 };
 
 const fieldsToCopy = {
@@ -336,79 +346,78 @@ const fieldsToCopy = {
   //	nbP: true
 }; // => not: _id, uId, uNm, text, pl, order, repost, src, lov, nbR, nbP
 
-exports.rePost = function (pId, repostObj, handler) {
-  const collection = mongodb.collections['post'];
-  exports.fetchPostById(pId, function (postObj) {
-    postObj = postObj || { error: 'post not found' };
-    if (postObj.error) {
-      handler(postObj);
-      return;
-    }
-    for (const i in fieldsToCopy)
-      if (/*repostObj[i] == null &&*/ postObj[i] != null)
-        repostObj[i] = postObj[i];
-    repostObj.repost = { pId: pId, uId: postObj.uId, uNm: postObj.uNm };
-    repostObj.lov = [];
-    repostObj.nbR = 0;
-    repostObj.nbP = 0;
-    delete repostObj._id;
-    if (repostObj.pl && typeof repostObj.pl.id !== 'number')
-      repostObj.pl.id = parseInt('' + repostObj.pl.id);
-    collection.insertOne(repostObj).then(
-      async function (result) {
-        if (repostObj.uId != repostObj.repost.uId) {
-          notif.repost(repostObj.uId, postObj);
-          notif.post(postObj);
-          collection.updateOne(
-            { _id: ObjectId('' + pId) },
-            { $inc: { nbR: 1 } },
-          );
-        }
-        const post = await mongodb.collections['post'].findOne({
-          _id: ObjectId('' + result.insertedId),
-        });
-        //searchModel.indexPost(post);
-        searchModel.indexTyped('post', post);
-        notifyMentionedUsers(post);
-        handler(post);
-      },
-      (err) => {
-        console.trace('post.rePost() error: ', err);
-        handler();
-      },
-    );
-  });
+/**
+ * Calls `handler` with the new post, or without parameter if it could not be saved.
+ * Callers must handle the rejection of the returned promise.
+ */
+exports.rePost = async function (pId, repostObj, handler) {
+  const postObj = await fetchPost(pId);
+  if (!postObj) {
+    handler({ error: 'post not found' });
+    return;
+  }
+  for (const i in fieldsToCopy)
+    if (/*repostObj[i] == null &&*/ postObj[i] != null)
+      repostObj[i] = postObj[i];
+  repostObj.repost = { pId: pId, uId: postObj.uId, uNm: postObj.uNm };
+  repostObj.lov = [];
+  repostObj.nbR = 0;
+  repostObj.nbP = 0;
+  delete repostObj._id;
+  if (repostObj.pl && typeof repostObj.pl.id !== 'number')
+    repostObj.pl.id = Number.parseInt('' + repostObj.pl.id, 10);
+  let post;
+  try {
+    post = await updateOrInsertPost(null, repostObj);
+  } catch (err) {
+    logError(`[post] rePost, uId: ${repostObj.uId}, pId: ${pId}`, err);
+    handler();
+    return;
+  }
+  if (String(repostObj.uId) !== String(postObj.uId)) {
+    // let the promises run in the background => no await
+    notif
+      .repost(repostObj.uId, postObj)
+      .catch((err) =>
+        logError(
+          `[post] notif.repost, uId: ${repostObj.uId}, pId: ${pId}`,
+          err,
+        ),
+      );
+    notif.post(postObj);
+    incrRepostCounter(pId, 1);
+  }
+  searchModel.indexTyped('post', post);
+  notifyMentionedUsers(post);
+  handler(post);
 };
 
-exports.deletePost = function (pId, uId, handler) {
-  const collection = mongodb.collections['post'];
+/** Updates the number of reposts of a post, in the background. */
+function incrRepostCounter(pId, increment) {
+  mongodb.collections['post']
+    .updateOne({ _id: ObjectId('' + pId) }, { $inc: { nbR: increment } })
+    .catch((err) => logError(`[post] incrRepostCounter, pId: ${pId}`, err));
+}
+
+/** Callers must handle the rejection of the returned promise, e.g. in case of database error. */
+exports.deletePost = async function (pId, uId, handler) {
   const q = {
     _id: ObjectId(pId),
   };
   if (uId) q.uId = uId;
-  exports.fetchPostById(pId, async function (postObj) {
-    if (postObj) {
-      if (postObj.uId !== uId) {
-        handler(new Error("can't delete another user's post"));
-        return;
-      }
-      let result = null;
-      try {
-        result = await collection.deleteOne(q);
-      } catch (error) {
-        console.trace('post.deletePost() error: ', error);
-      }
-      searchModel.deleteDoc('post', pId);
-      handler(null, result);
-      if (postObj.repost)
-        collection.updateOne(
-          { _id: ObjectId('' + postObj.repost.pId) },
-          { $inc: { nbR: -1 } },
-        );
-    } else {
-      handler(new Error('post not found'));
-    }
-  });
+  const postObj = await fetchPost(pId);
+  if (!postObj) {
+    handler(new Error('post not found'));
+    return;
+  }
+  if (postObj.uId !== uId) {
+    handler(new Error("can't delete another user's post"));
+    return;
+  }
+  const result = await mongodb.collections['post'].deleteOne(q);
+  searchModel.deleteDoc('post', pId);
+  handler(null, result);
+  if (postObj.repost) incrRepostCounter(postObj.repost.pId, -1);
 };
 
 /**
@@ -433,7 +442,7 @@ exports.fetchPlaylistPosts = function (uId, plId, options = {}, handler) {
     before: options.before,
     isJson: options.isJson,
   };
-  exports.fetchPosts(
+  return exports.fetchPosts(
     { uId, 'pl.id': parseInt(plId) },
     playlistSort,
     options,

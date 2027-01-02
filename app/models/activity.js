@@ -6,7 +6,6 @@
  **/
 
 const mongodb = require('../models/mongodb.js');
-const postModel = require('../models/post.js');
 const followModel = require('../models/follow.js');
 
 const ObjectId = mongodb.ObjectId;
@@ -37,13 +36,15 @@ exports.fetch = function (q, options, callback) {
     );
 };
 
-exports.add = async function (d, callback) {
+/** Callers must handle the rejection of the returned promise. */
+exports.add = async function (d) {
   if (d && d.like && d.like.pId) d.like.pId = '' + d.like.pId;
-  return getCol().insertOne(d).then(callback, callback);
+  return getCol().insertOne(d);
 };
 
-exports.remove = function (q, callback) {
-  getCol().deleteOne(q).then(callback, callback);
+/** Callers must handle the rejection of the returned promise. */
+exports.remove = async function (q) {
+  return getCol().deleteOne(q);
 };
 
 // fetch helpers
@@ -98,25 +99,17 @@ exports.fetchHistoryFromUidList = function (uidList, options, callback) {
 
 // update helpers
 
-exports.addLikeByPost = function (post, liker, callback) {
-  if (post)
-    exports.add(
-      {
-        id: liker.id,
-        name: liker.name,
-        like: { pId: post._id, id: post.uId, name: post.uNm },
-      },
-      callback,
-    );
-  else callback && callback({ error: 'post not found' });
-};
-
-exports.addLikeByPid = function (pId, liker, callback) {
-  postModel.fetchPostById(pId, function (post) {
-    exports.addLikeByPost(post, liker, callback);
+/** Callers must handle the rejection of the returned promise. */
+exports.addLikeByPost = async function (post, liker) {
+  if (!post) throw new Error('post not found');
+  return exports.add({
+    id: liker.id,
+    name: liker.name,
+    like: { pId: post._id, id: post.uId, name: post.uNm },
   });
 };
 
-exports.removeLike = function (pId, likerUid, callback) {
-  exports.remove({ 'like.pId': pId, id: '' + likerUid }, callback);
+/** Callers must handle the rejection of the returned promise. */
+exports.removeLike = async function (pId, likerUid) {
+  return exports.remove({ 'like.pId': pId, id: '' + likerUid });
 };
