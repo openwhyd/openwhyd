@@ -111,8 +111,11 @@ function populateUsers(subscr, options, cb) {
   );
 }
 
-/** @param {FetchAndRenderOptions} options */
-exports.fetchAndRender = function (options, callback) {
+/**
+ * Callers must handle the rejection of the returned promise, e.g. in case of database error.
+ * @param {FetchAndRenderOptions} options
+ */
+exports.fetchAndRender = async function (options, callback) {
   options.bodyClass += ' userProfileV2';
   options.nbPlaylists = (options.user.pl || []).length;
   if (options.showPlaylists) {
@@ -139,7 +142,7 @@ exports.fetchAndRender = function (options, callback) {
     options.tabTitle = 'Activity';
     options.bodyClass += ' userActivity';
     options.pageTitle = options.user.name + "'s recent activity";
-    followModel.fetchUserSubscriptions(
+    await followModel.fetchUserSubscriptions(
       options.loggedUser.id,
       function (mySubscr) {
         //console.log("mySubscr.subscriptions", mySubscr.subscriptions);

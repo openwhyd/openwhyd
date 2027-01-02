@@ -25,22 +25,13 @@ function loadTemplates(callback) {
 }
 loadTemplates();
 
-const fetchSubscriptions = function (uid, callback) {
-  const uidList = [];
-  //console.log("recentActivity.fetchSubscriptions", uid);
-  followModel.fetchUserSubscriptions(uid, function (subscriptions) {
-    for (const i in subscriptions.subscriptions)
-      if (
-        subscriptions.subscriptions[i].id &&
-        subscriptions.subscriptions[i].id != uid
-      )
-        uidList.push(
-          ('' + subscriptions.subscriptions[i].id).replace('/u/', ''),
-        );
-    //console.log("LibFriends.fetchSubscriptions => ", uidList ? uidList.length : null);
-    callback(uidList, subscriptions);
-  });
-};
+/** Callers must handle the rejection of the returned promise, e.g. in case of database error. */
+async function fetchSubscribedUids(uid) {
+  const { subscriptions } = await followModel.fetchUserSubscriptions(uid);
+  return subscriptions
+    .map(({ id }) => id)
+    .filter((id) => id && id !== String(uid));
+}
 
 function fetchRecentActivity(uidList, mySubscriptionsUidList, options, cb) {
   /*  // test case
@@ -177,36 +168,33 @@ exports.controller = async function (request, reqParams, response) {
     response.legacyRender(html, null, { 'content-type': 'text/html' });
   }
 
-  fetchSubscriptions(loggedInUser.id, function (uidList) {
-    if (uidList.length > 5000) {
-      console.trace(
-        `potential expensive activity query, for user ${loggedInUser.id}, uidList length: ${uidList.length}`,
-      );
-      console.time(`recentActivityController_${loggedInUser.id}`);
-    }
-
-    exports.generateActivityFeed(
-      uidList,
-      uidList,
-      reqParams,
-      function (pageVars) {
-        if (uidList.length > 5000) {
-          console.timeEnd(`recentActivityController_${loggedInUser.id}`);
-        }
-        if (!pageVars.rawFeed) {
-          const fullUidList = uidList.slice(0, uidList.length);
-          fullUidList.push(loggedInUser.id);
-          render(
-            mainTemplate.renderWhydPage({
-              bodyClass: 'pgRecentActivity pgWithSideBar',
-              loggedUser: loggedInUser,
-              content: template.render(pageVars),
-            }),
-          );
-        } else {
-          render(template.render(pageVars));
-        }
-      },
+  const uidList = await fetchSubscribedUids(loggedInUser.id);
+  if (uidList.length > 5000) {
+    console.trace(
+      `potential expensive activity query, for user ${loggedInUser.id}, uidList length: ${uidList.length}`,
     );
-  });
+    console.time(`recentActivityController_${loggedInUser.id}`);
+  }
+
+  exports.generateActivityFeed(
+    uidList,
+    uidList,
+    reqParams,
+    function (pageVars) {
+      if (uidList.length > 5000) {
+        console.timeEnd(`recentActivityController_${loggedInUser.id}`);
+      }
+      if (!pageVars.rawFeed) {
+        render(
+          mainTemplate.renderWhydPage({
+            bodyClass: 'pgRecentActivity pgWithSideBar',
+            loggedUser: loggedInUser,
+            content: template.render(pageVars),
+          }),
+        );
+      } else {
+        render(template.render(pageVars));
+      }
+    },
+  );
 };
