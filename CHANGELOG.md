@@ -1,3 +1,11 @@
+## [1.71.3](https://github.com/openwhyd/openwhyd/compare/v1.71.2...v1.71.3) (2027-01-02)
+
+
+### Bug Fixes
+
+* **api:** log plays and update "now playing" on Last.fm again ([#1063](https://github.com/openwhyd/openwhyd/issues/1063)) ([df12041](https://github.com/openwhyd/openwhyd/commit/df12041c70ad9d268c57f226a2b6f56e6653674b)), closes [#680](https://github.com/openwhyd/openwhyd/issues/680)
+* **player:** give tracks 12 seconds to start playing, as intended ([#1060](https://github.com/openwhyd/openwhyd/issues/1060)) ([ec983f6](https://github.com/openwhyd/openwhyd/commit/ec983f63a7fe547757d49a6c1dae688c99102f75))
+
 ## [1.71.2](https://github.com/openwhyd/openwhyd/compare/v1.71.1...v1.71.2) (2027-01-02)
 
 
