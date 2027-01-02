@@ -7,6 +7,7 @@ const formidable = require('formidable');
 const qset = require('q-set'); // instead of body-parser, for form fields with brackets
 const sessionTracker = require('../../../controllers/admin/session.js');
 const { logError } = require('../../log-error.js');
+const { injectTvRemote } = require('../../tv-remote.js');
 const { GENERIC_ERROR } = require('../../../controllers/api/safeApiErrors.js');
 const {
   globalRateLimiter,
@@ -176,6 +177,8 @@ exports.Application = class Application {
       );
     }
 
+    this._tvRemote = injectTvRemote(app, process.env.TV_REMOTE_KEY);
+
     attachLegacyRoutesFromFile(
       app,
       this._appDir,
@@ -193,6 +196,7 @@ exports.Application = class Application {
 
   stop(callback) {
     if (this._isRunning) {
+      this._tvRemote?.close(); // otherwise, the server would wait for TVs to disconnect
       this.expressServer.close(callback);
       this._isRunning = false;
     } else if (callback) {
