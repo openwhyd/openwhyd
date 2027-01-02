@@ -14,7 +14,7 @@ const notif = require('../models/notif.js');
 const searchModel = require('../models/search.js');
 const activityModel = require('../models/activity.js');
 const notifModel = require('../models/notif.js');
-const { fetchUserNameById } = require('./user.js');
+const userModel = require('./user.js'); // don't destructure it: its exports may not be defined yet, because of a circular dependency
 const assert = require('node:assert');
 const { logError } = require('../lib/log-error.js');
 
@@ -234,7 +234,7 @@ async function setPostLove(collection, pId, uId, state, handler) {
 async function updateLikeActivity(post, pId, uId, state) {
   if (!state) await activityModel.removeLike(pId, uId);
   else if (post) {
-    const name = await fetchUserNameById(uId);
+    const name = await userModel.fetchUserNameById(uId);
     await activityModel.addLikeByPost(post, { id: uId, name });
   }
 }

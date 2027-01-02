@@ -12,151 +12,86 @@ const postModel = require('../../models/post.js');
 const emailModel = require('../../models/email.js');
 const notifTemplate = require('../../templates/notif.js');
 
-function fetchSubscribers(uid, options, cb) {
-  if (!options.includeSubscribers) return cb([]);
-  followModel.fetchSubscriptionHistory(
-    { toUId: uid, until: options.until },
-    function (subscribers) {
-      for (const i in subscribers)
-        subscribers[i] = {
-          id: subscribers[i].uId,
-          name: subscribers[i].uNm,
-        };
-      cb((options.data.subscribers = subscribers));
-    },
-  );
-}
-
-function fetchSubscriptionSet(uid, options, cb) {
-  followModel.fetchSubscriptionSet(uid, function (subscriptionSet) {
-    cb((options.data.subscriptionSet = subscriptionSet));
+/** @returns {Promise<{ id: string, name: string }[]>} */
+async function fetchSubscribers(uid, options) {
+  if (!options.includeSubscribers) return [];
+  const subscriptions = await followModel.fetchSubscriptionHistory({
+    toUId: uid,
+    until: options.until,
   });
+  return subscriptions.map(({ uId, uNm }) => ({ id: uId, name: uNm }));
 }
 
-function fetchLikedPostSet(uid, options, cb) {
-  const postsToPopulate = [],
-    likersPerPost = {},
-    likersPerTrack = {};
-  if (!options.includeLikes) return cb(likersPerTrack);
-  activityModel.fetchLikersOfUser(
-    uid,
-    { until: options.until },
-    function (activities) {
-      for (const i in activities) {
-        const pId = '' + activities[i].like.pId;
-        postsToPopulate.push(ObjectId(pId));
-        likersPerPost[pId] = likersPerPost[pId] || [];
-        if (activities[i].id != uid)
-          // (remove self-likes)
-          likersPerPost[pId].push({
-            id: activities[i].id,
-            name: activities[i].name,
-          });
+async function fetchLikersPerTrack(uid, options) {
+  const likersPerTrack = {};
+  if (!options.includeLikes) return likersPerTrack;
+  const likersPerPost = {};
+  const activities = await activityModel.fetchLikersOfUser(uid, {
+    until: options.until,
+  });
+  for (const { id, name, like } of activities) {
+    const pId = '' + like.pId;
+    likersPerPost[pId] = likersPerPost[pId] || [];
+    // (remove self-likes)
+    if (String(id) !== String(uid)) likersPerPost[pId].push({ id, name });
+  }
+  // fetch existing posts from DB
+  await postModel.fetchPosts(
+    { _id: { $in: activities.map(({ like }) => ObjectId('' + like.pId)) } },
+    /*params*/ null,
+    /*options*/ null,
+    function (posts) {
+      for (const { _id, eId, name } of posts) {
+        const likes = likersPerPost['' + _id];
+        if (likes?.length) likersPerTrack[eId] = { id: '' + _id, name, likes };
       }
-      // fetch existing posts from DB
-      postModel.fetchPosts(
-        { _id: { $in: postsToPopulate } },
-        /*params*/ null,
-        /*options*/ null,
-        function (posts) {
-          for (const i in posts) {
-            if (posts[i] && likersPerPost['' + posts[i]._id])
-              likersPerTrack[posts[i].eId] = {
-                id: '' + posts[i]._id,
-                name: posts[i].name,
-                likes:
-                  /*encapsulateList(*/ likersPerPost['' + posts[i]._id] /*)*/,
-              };
-          }
-          // delete records of deleted posts (stored as arrays of likers instead of encapsulated objects)
-          for (const i in likersPerTrack)
-            if (
-              !likersPerTrack[i] ||
-              !likersPerTrack[i].likes ||
-              !likersPerTrack[i].likes.length
-            )
-              delete likersPerTrack[i];
-          cb((options.data.likersPerPost = likersPerTrack));
-        },
-      );
     },
   );
+  return likersPerTrack;
 }
 
-function fetchRepostedTrackSet(uid, options, cb) {
+async function fetchRepostedTrackSet(uid, options) {
   const repostedTrackSet = {};
-  if (!options.includeReposts) return cb(repostedTrackSet);
-  postModel.fetchRepostsFromMe(uid, options, function (reposts) {
-    for (const i in reposts) {
-      const pId = '' + reposts[i].repost.pId;
-      const eId = '' + reposts[i].eId;
+  if (!options.includeReposts) return repostedTrackSet;
+  await postModel.fetchRepostsFromMe(uid, options, function (reposts) {
+    for (const { eId, name, repost, pl, uId, uNm } of reposts) {
       repostedTrackSet[eId] = repostedTrackSet[eId] || {
-        id: pId,
-        name: reposts[i].name,
+        id: '' + repost.pId,
+        name,
         reposts: [],
       };
-      if (reposts[i].pl)
-        reposts[i].pl.url =
-          '/u/' + reposts[i].uId + '/playlist/' + reposts[i].pl.id;
-      repostedTrackSet[eId].reposts.push({
-        id: reposts[i].uId,
-        name: reposts[i].uNm,
-        playlist: reposts[i].pl,
-      });
+      if (pl) pl.url = '/u/' + uId + '/playlist/' + pl.id;
+      repostedTrackSet[eId].reposts.push({ id: uId, name: uNm, playlist: pl });
     }
-    cb((options.data.repostedTrackSet = repostedTrackSet));
   });
+  return repostedTrackSet;
 }
 
-function fetchData(uid, options, cb) {
-  options.data = {};
-  const fcts = [
-    fetchLikedPostSet,
-    fetchRepostedTrackSet,
-    fetchSubscribers,
-    fetchSubscriptionSet,
-  ];
-  (function next() {
-    const fct = fcts.shift();
-    if (fct) fct(uid, options, next);
-    else if (cb) cb(options.data);
-  })();
-}
+/**
+ * Callers must handle the rejection of the returned promise, e.g. in case of database error.
+ * @returns {Promise<object | undefined>} the email, or undefined if there is nothing to notify
+ */
+exports.fetchAndGenerateNotifDigest = async function (user, options = {}) {
+  const uid = user._id;
+  const likersPerPost = await fetchLikersPerTrack(uid, options);
+  const repostedTrackSet = await fetchRepostedTrackSet(uid, options);
+  const subscribers = await fetchSubscribers(uid, options);
+  const likes = Object.values(likersPerPost);
+  const reposts = Object.values(repostedTrackSet);
+  if (!subscribers.length && !reposts.length && !likes.length) return undefined;
 
-exports.fetchAndGenerateNotifDigest = function (user, options, cb) {
-  options = options || {};
-  //fetchSampleData(function(subscriptions, posts) {
-  fetchData(user._id, options, function (data) {
-    const subscribers = data.subscribers || [],
-      subscriptionSet = data.subscriptionSet || {},
-      repostedTrackSet = data.repostedTrackSet || {},
-      likersPerPost = data.likersPerPost || {},
-      sameTrackSet = data.sameTrackSet || {};
-    if (
-      subscribers.length +
-      Object.keys(repostedTrackSet).length +
-      Object.keys(likersPerPost).length +
-      Object.keys(sameTrackSet).length
-    ) {
-      const lists = [repostedTrackSet, likersPerPost];
-      for (const list in lists) {
-        for (const track in lists[list]) {
-          const users = lists[list][track].reposts || lists[list][track].likes;
-          for (const i in users)
-            if (users[i]) users[i].subscribed = !!subscriptionSet[users[i].id];
-        }
-      }
-      cb(
-        notifTemplate.generateNotifDigest({
-          recipient: user,
-          subscriptions: subscribers,
-          repostedTrackSet: repostedTrackSet,
-          likersPerPost: likersPerPost,
-          sameTrackSet: sameTrackSet,
-          digestFrequency: options.frequency,
-        }),
-      );
-    } else cb();
+  const subscriptionSet = await followModel.fetchSubscriptionSet(uid);
+  for (const track of [...reposts, ...likes])
+    for (const person of track.reposts || track.likes)
+      person.subscribed = !!subscriptionSet[person.id];
+
+  return notifTemplate.generateNotifDigest({
+    recipient: user,
+    subscriptions: subscribers,
+    repostedTrackSet,
+    likersPerPost,
+    sameTrackSet: {},
+    digestFrequency: options.frequency,
   });
 };
 
@@ -177,18 +112,17 @@ exports.controller = async function (request, reqParams, response) {
 
   console.log('options', options);
 
-  exports.fetchAndGenerateNotifDigest(user, options, function (email) {
-    if (email) {
-      response.legacyRender(email.bodyHtml || email.bodyText, null, {
-        'content-type': 'text/html',
-      });
-      if (reqParams && reqParams.send)
-        emailModel.email(
-          process.env.WHYD_ADMIN_EMAIL,
-          'whyd digest test',
-          email.bodyText,
-          email.bodyHtml,
-        );
-    } else response.legacyRender('no notifications since last digest');
-  });
+  const email = await exports.fetchAndGenerateNotifDigest(user, options);
+  if (email) {
+    response.legacyRender(email.bodyHtml || email.bodyText, null, {
+      'content-type': 'text/html',
+    });
+    if (reqParams && reqParams.send)
+      emailModel.email(
+        process.env.WHYD_ADMIN_EMAIL,
+        'whyd digest test',
+        email.bodyText,
+        email.bodyHtml,
+      );
+  } else response.legacyRender('no notifications since last digest');
 };

@@ -20,48 +20,25 @@ const MAX_FRIENDS = 6;
 const MAX_HISTORY = 3;
 const MAX_SUBSCRIPTIONS = 50;
 
-/** Fetches the user's own activity history, to be displayed in their profile's sidebar. */
-function fetchActivity(options, cb) {
-  activityModel.fetchHistoryFromUidList(
+/**
+ * Fetches the user's own activity history, to be displayed in their profile's sidebar.
+ * Callers must handle the rejection of the returned promise.
+ */
+async function fetchActivity(options) {
+  const { activities } = await activityModel.fetchHistoryFromUidList(
     [options.user.id],
     { limit: MAX_HISTORY },
-    function (activities) {
-      if (activities.length < MAX_HISTORY)
-        activities.push({
-          _id: mongodb.ObjectId(options.user.id),
-          other: { text: 'joined whyd' },
-        });
-      const postsToPopulate = [];
-      for (const i in activities)
-        if (activities[i]) {
-          activities[i].ago = uiSnippets.renderTimestamp(
-            Date.now() - activities[i]._id.getTimestamp(),
-          );
-          if (activities[i].like)
-            postsToPopulate.push(mongodb.ObjectId('' + activities[i].like.pId));
-        }
-
-      postModel.fetchPosts(
-        { _id: { $in: postsToPopulate } },
-        /*params*/ null,
-        /*options*/ null,
-        function (posts) {
-          const postSet = {};
-          options.activity = [];
-          for (const i in posts) postSet['' + posts[i]._id] = posts[i];
-          for (const i in activities) {
-            if ((activities[i] || {}).like) {
-              if (postSet['' + activities[i].like.pId])
-                activities[i].like.post = postSet['' + activities[i].like.pId];
-              else continue; // do not keep null posts
-            }
-            options.activity.push(activities[i]);
-          }
-          cb();
-        },
-      );
-    },
   );
+  if (activities.length < MAX_HISTORY)
+    activities.push({
+      _id: mongodb.ObjectId(options.user.id),
+      other: { text: 'joined whyd' },
+    });
+  for (const activity of activities)
+    activity.ago = uiSnippets.renderTimestamp(
+      Date.now() - activity._id.getTimestamp(),
+    );
+  options.activity = await activityController.populateLikedPosts(activities);
 }
 
 function renderPlaylists(options, maxNb) {
@@ -97,18 +74,63 @@ function renderFriends(friends) {
   return friends;
 }
 
-function populateUsers(subscr, options, cb) {
-  followModel.fetchSubscriptionArray(
-    options.loggedUser.id,
-    function (mySubscr) {
-      const subscrSet = snip.arrayToSet(mySubscr);
-      for (const i in subscr)
-        if (subscrSet[subscr[i].id]) subscr[i].subscribed = true;
-      userModel.fetchUserBios(subscr, function () {
-        cb(renderFriends(subscr));
-      });
-    },
+/** Callers must handle the rejection of the returned promise, e.g. in case of database error. */
+async function populateUsers(users, options) {
+  const mySubscriptions = new Set(
+    await followModel.fetchSubscriptionArray(options.loggedUser.id),
   );
+  for (const user of users)
+    if (mySubscriptions.has(user.id)) user.subscribed = true;
+  await userModel.fetchUserBios(users);
+  return renderFriends(users);
+}
+
+/**
+ * Fetches a page of subscribers or subscriptions of the user.
+ * Callers must handle the rejection of the returned promise.
+ * @param {FetchAndRenderOptions} options
+ * @param {{ userField: 'uId' | 'tId', listedField: 'uId' | 'tId' }} fields
+ */
+async function fetchSubscriptionPage(options, { userField, listedField }) {
+  // Fetch MAX_SUBSCRIPTIONS + 1 to determine if there are more results
+  const { limit, skip } = snip.sanitizePaginationParams(
+    { skip: options.after, limit: MAX_SUBSCRIPTIONS + 1 },
+    MAX_SUBSCRIPTIONS + 1,
+  );
+  const subscriptions = await followModel.fetch(
+    { [userField]: options.user.id },
+    { sort: { _id: -1 }, limit, fields: { _id: 0, [listedField]: 1 }, skip },
+  );
+  if (subscriptions.length > MAX_SUBSCRIPTIONS)
+    postsTemplate.populateNextPageUrl(options, skip + MAX_SUBSCRIPTIONS);
+  const users = subscriptions
+    .slice(0, MAX_SUBSCRIPTIONS)
+    .map((subscription) => ({ id: subscription[listedField] }));
+  return { items: await populateUsers(users, options) };
+}
+
+/** Callers must handle the rejection of the returned promise, e.g. in case of database error. */
+async function fetchSidebar(options) {
+  await fetchActivity(options); // => populates options.activity
+  const ownProfile = options.user.id === options.loggedUser?.id;
+  // render playlists
+  if ((options.user.pl || []).length || ownProfile)
+    options.playlists = {
+      url: '/u/' + options.user.id + '/playlists',
+      items: renderPlaylists(options, MAX_PLAYLISTS_SIDE),
+    };
+  // fetch and render friends
+  const subscriptions = await followModel.fetch(
+    { uId: options.user.id },
+    { sort: { _id: -1 }, limit: MAX_FRIENDS, fields: { _id: 0, tId: 1 } },
+  );
+  if (!subscriptions.length && !ownProfile) return;
+  const friends = subscriptions.map(({ tId }) => ({ id: tId }));
+  await userModel.fetchUserBios(friends);
+  options.friends = {
+    url: '/u/' + options.user.id + '/subscriptions',
+    items: renderFriends(friends),
+  };
 }
 
 /**
@@ -132,7 +154,7 @@ exports.fetchAndRender = async function (options, callback) {
     options.tabTitle = 'Likes';
     options.bodyClass += ' userLikes';
     options.pageTitle = options.user.name + "'s liked tracks";
-    postModel.fetchPosts(
+    await postModel.fetchPosts(
       { lov: options.uid },
       /*params*/ null,
       { after: options.after },
@@ -142,166 +164,64 @@ exports.fetchAndRender = async function (options, callback) {
     options.tabTitle = 'Activity';
     options.bodyClass += ' userActivity';
     options.pageTitle = options.user.name + "'s recent activity";
-    await followModel.fetchUserSubscriptions(
+    const { subscriptions } = await followModel.fetchUserSubscriptions(
       options.loggedUser.id,
-      function (mySubscr) {
-        //console.log("mySubscr.subscriptions", mySubscr.subscriptions);
-        const mySubscrUidList = snip.objArrayToValueArray(
-          mySubscr.subscriptions,
-          'id',
-        );
-
-        if (mySubscrUidList.length > 5000) {
-          console.trace(
-            `potential expensive activity query, for user ${options.user.id}, uidList length: ${mySubscrUidList.length}`,
-          );
-          console.time(`fetchAndRender_${options.user.id}`);
-        }
-
-        activityController.generateActivityFeed(
-          [options.user.id],
-          mySubscrUidList,
-          options,
-          function (result) {
-            if (mySubscrUidList.length > 5000) {
-              console.timeEnd(`fetchAndRender_${options.user.id}`);
-            }
-
-            for (const i in result.recentActivity.items)
-              if (result.recentActivity.items[i].subscriptions) {
-                result.recentActivity.items[i].subscribedUsers =
-                  result.recentActivity.items[i].subscriptions;
-                delete result.recentActivity.items[i].subscriptions;
-              }
-            //console.log("ACTIVITY result", result.recentActivity);
-            options.showActivity = result.recentActivity;
-            if (result.hasMore) {
-              const lastPid = result.hasMore.last_id;
-              postsTemplate.populateNextPageUrl(options, lastPid);
-            } else {
-              const creation = mongodb.ObjectId(options.user.id);
-              options.showActivity.items.push({
-                _id: creation,
-                other: { text: 'joined whyd' },
-                //						ago: uiSnippets.renderTimestamp(new Date() - creation.getTimestamp())
-              });
-            }
-            for (const i in options.showActivity.items)
-              options.showActivity.items[i].ago = uiSnippets.renderTimestamp(
-                Date.now() - options.showActivity.items[i]._id.getTimestamp(),
-              );
-            callback(null, []);
-          },
-        );
-      },
     );
+    const mySubscrUidList = subscriptions.map(({ id }) => id);
+    const { recentActivity, hasMore } =
+      await activityController.generateActivityFeed(
+        [options.user.id],
+        mySubscrUidList,
+        options,
+      );
+    for (const item of recentActivity.items)
+      if (item.subscriptions) {
+        item.subscribedUsers = item.subscriptions;
+        delete item.subscriptions;
+      }
+    options.showActivity = recentActivity;
+    if (hasMore) postsTemplate.populateNextPageUrl(options, hasMore.last_id);
+    else
+      recentActivity.items.push({
+        _id: mongodb.ObjectId(options.user.id),
+        other: { text: 'joined whyd' },
+      });
+    for (const item of recentActivity.items)
+      item.ago = uiSnippets.renderTimestamp(
+        Date.now() - item._id.getTimestamp(),
+      );
+    callback(null, []);
   } else if (options.showSubscribers) {
     options.tabTitle = 'Followers';
-
     options.bodyClass += ' userSubscribers';
     options.pageTitle = options.user.name + "'s followers";
-    // Fetch MAX_SUBSCRIPTIONS + 1 to determine if there are more results
-    const sanitized = snip.sanitizePaginationParams(
-      { skip: options.after, limit: MAX_SUBSCRIPTIONS + 1 },
-      MAX_SUBSCRIPTIONS + 1,
-    );
-    const params = {
-      sort: { _id: -1 },
-      limit: sanitized.limit,
-      fields: { _id: 0, uId: 1 },
-      skip: sanitized.skip,
-    };
-    followModel.fetch({ tId: options.user.id }, params, function (subscr) {
-      if (subscr.length > MAX_SUBSCRIPTIONS) {
-        const lastPid = params.skip + MAX_SUBSCRIPTIONS;
-        postsTemplate.populateNextPageUrl(options, lastPid);
-        subscr = subscr.slice(0, MAX_SUBSCRIPTIONS);
-      }
-      for (const i in subscr) subscr[i] = { id: subscr[i].uId };
-      populateUsers(subscr, options, function (subscr) {
-        options.showSubscribers = {
-          items: subscr,
-        };
-        callback(null, []);
-      });
+    options.showSubscribers = await fetchSubscriptionPage(options, {
+      userField: 'tId',
+      listedField: 'uId',
     });
+    callback(null, []);
   } else if (options.showSubscriptions) {
     options.tabTitle = 'Following';
-
     options.bodyClass += ' userSubscriptions';
     options.pageTitle = options.user.name + "'s following";
-    // Fetch MAX_SUBSCRIPTIONS + 1 to determine if there are more results
-    const sanitized = snip.sanitizePaginationParams(
-      { skip: options.after, limit: MAX_SUBSCRIPTIONS + 1 },
-      MAX_SUBSCRIPTIONS + 1,
-    );
-    const params = {
-      sort: { _id: -1 },
-      limit: sanitized.limit,
-      fields: { _id: 0, tId: 1 },
-      skip: sanitized.skip,
-    };
-    followModel.fetch({ uId: options.user.id }, params, function (subscr) {
-      if (subscr.length > MAX_SUBSCRIPTIONS) {
-        const lastPid = params.skip + MAX_SUBSCRIPTIONS;
-        postsTemplate.populateNextPageUrl(options, lastPid);
-        subscr = subscr.slice(0, MAX_SUBSCRIPTIONS);
-      }
-      for (const i in subscr) subscr[i] = { id: subscr[i].tId };
-      populateUsers(subscr, options, function (subscr) {
-        options.showSubscriptions = {
-          items: subscr,
-        };
-        callback(null, []);
-      });
+    options.showSubscriptions = await fetchSubscriptionPage(options, {
+      userField: 'uId',
+      listedField: 'tId',
     });
+    callback(null, []);
   } else {
     options.tabTitle = 'Tracks';
 
     options.bodyClass += ' userTracks';
     options.showTracks = true;
     options.pageTitle = options.user.name + "'s tracks";
-    const proceed = () =>
-      postModel.fetchByAuthors([options.uid], options.fetchParams, (posts) =>
-        callback(null, posts),
-      );
-
-    if (!feedTemplate.shouldRenderWholeProfilePage(options))
-      // no page rendering required
-      proceed();
-    else {
-      // SIDEBAR
-      //console.time("LibUser.fetchActivity");
-      fetchActivity(options, function () {
-        // => populates options.activity
-        //console.timeEnd("LibUser.fetchActivity");
-        const ownProfile = options.user.id == (options.loggedUser || {}).id;
-        // render playlists
-        if ((options.user.pl || []).length || ownProfile)
-          options.playlists = {
-            url: '/u/' + options.user.id + '/playlists',
-            items: renderPlaylists(options, MAX_PLAYLISTS_SIDE),
-          };
-        // fetch and render friends
-        const params = {
-          sort: { _id: -1 },
-          limit: MAX_FRIENDS,
-          fields: { _id: 0, tId: 1 },
-        };
-        followModel.fetch({ uId: options.user.id }, params, function (subscr) {
-          if (subscr.length || ownProfile) {
-            for (const i in subscr) subscr[i] = { id: subscr[i].tId };
-            userModel.fetchUserBios(subscr, function () {
-              options.friends = {
-                url: '/u/' + options.user.id + '/subscriptions',
-                items: renderFriends(subscr),
-              };
-              proceed();
-            });
-          } else proceed();
-        });
-      });
-    }
+    if (feedTemplate.shouldRenderWholeProfilePage(options))
+      await fetchSidebar(options);
+    await postModel.fetchByAuthors(
+      [options.uid],
+      options.fetchParams,
+      (posts) => callback(null, posts),
+    );
   }
 };
 

@@ -7,6 +7,7 @@ const followModel = require('../../models/follow.js');
 const notifModel = require('../../models/notif.js');
 const userModel = require('../../models/user.js');
 const { logError } = require('../../lib/log-error.js');
+const { GENERIC_ERROR } = require('./safeApiErrors.js');
 
 const IMPLICIT_PARAMS = { _1: 'action', _2: 'id' }; //[null, "action", "id"];
 
@@ -86,7 +87,9 @@ exports.controller = async function (request, reqParams, response) {
   const sendResult = function (error, result) {
     result = result && result._id ? { _id: result._id } : {};
     if (error) {
-      result.error = error;
+      const isUnexpected = error instanceof Error; // e.g. db error => don't disclose it
+      if (isUnexpected) logError('[api.follow]', error);
+      result.error = isUnexpected ? GENERIC_ERROR : error;
     }
 
     if (reqParams.redirect) response.redirect(reqParams.redirect);

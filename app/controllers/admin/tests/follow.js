@@ -33,14 +33,17 @@ exports.makeTests = function (p) {
       'fetchSubscriptionArray == fetchUserSubscriptions',
       function fetchSubscriptions(cb) {
         //console.time("fetchSubscriptionArray");
-        followModel.fetchSubscriptionArray(
-          p.loggedUser.id,
-          function (subscriptions) {
+        followModel
+          .fetchSubscriptionArray(p.loggedUser.id)
+          .then((subscriptions) => {
             subscriptions.push(p.loggedUser.id);
             //console.timeEnd("fetchSubscriptionArray");
             cb(subscriptions.sort().join() === testVars.uidList.sort().join());
-          },
-        );
+          })
+          .catch((err) => {
+            logError('[admin.tests] fetchSubscriptionArray', err);
+            cb(false);
+          });
       },
     ],
   ];

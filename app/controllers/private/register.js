@@ -16,6 +16,7 @@ const userApi = require('../../controllers/api/user.js');
 const htmlRedirect = require('../../templates/logging.js').htmlRedirect;
 const genuine = require('../../genuine.js');
 const notifEmails = require('../../models/notifEmails.js');
+const { logError } = require('../../lib/log-error.js');
 
 const ENFORCE_GENUINE_SIGNUP = true;
 const { genuineSignupSecret } = process.appParams;
@@ -31,8 +32,13 @@ function follow(user, userToFollow, ctx) {
       tNm: userToFollow.name,
       ctx: ctx,
     },
-    function () {
-      console.log('auto follow: ', user.name, userToFollow.name);
+    function (err) {
+      if (err)
+        logError(
+          `[register] follow, uId: ${user.id}, tId: ${userToFollow.id}`,
+          err,
+        );
+      else console.log('auto follow: ', user.name, userToFollow.name);
     },
   );
 }
@@ -44,8 +50,29 @@ function renderError(request, getParams, response, errorMsg) {
   );
 }
 
+/** Callers must handle the rejection of the returned promise. */
+async function connectWithInviter(storedUser, inviterId) {
+  const inviteSender = {
+    id: inviterId,
+    name: await userModel.fetchUserNameById(inviterId),
+  };
+  follow(storedUser, inviteSender, 'invite');
+  follow(inviteSender, storedUser, 'invite');
+  notifModel.inviteAccepted(inviterId, storedUser);
+}
+
+/** Callers must handle the rejection of the returned promise. */
+async function sendWelcomeEmail(storedUser) {
+  console.log('sending welcome email', storedUser.email, storedUser.iBy);
+  const inviteSender = storedUser.iBy
+    ? await userModel.fetchAndProcessUserById(storedUser.iBy)
+    : null;
+  notifEmails.sendRegWelcomeAsync(storedUser, inviteSender);
+}
+
 /**
  * called when user submits the form from register.html
+ * Callers must handle the rejection of the returned promise, e.g. in case of database error.
  */
 exports.registerInvitedUser = async function (request, user, response) {
   request.logToConsole(
@@ -119,32 +146,33 @@ exports.registerInvitedUser = async function (request, user, response) {
   //	return error(request, user, response, "Your password contains invalid characters");
 
   async function registerUser() {
-    userModel.fetchByEmail(user.email, function (item) {
-      if (item)
-        return error(
-          request,
-          user,
-          response,
-          'This email address is already registered on whyd',
-        );
+    const existingUser = await new Promise((resolve) =>
+      userModel.fetchByEmail(user.email, resolve),
+    );
+    if (existingUser)
+      return error(
+        request,
+        user,
+        response,
+        'This email address is already registered on whyd',
+      );
 
-      const dbUser = {
-        name: user.name,
-        email: user.email,
-        pwd: userModel.md5(user.password),
-        img: '/images/blank_user.gif', //"https://www.gravatar.com/avatar/" + userModel.md5(user.email)
-      };
+    const dbUser = {
+      name: user.name,
+      email: user.email,
+      pwd: userModel.md5(user.password),
+      img: '/images/blank_user.gif', //"https://www.gravatar.com/avatar/" + userModel.md5(user.email)
+    };
 
-      if (user.iBy) dbUser.iBy = user.iBy; // invited by (user id)
-      if (user.iPo) dbUser.iPo = user.iPo; // invited on post (id)
-      if (user.iRf) dbUser.iRf = user.iRf; // referer of invite page (for analytics)
-      if (user.iPg) dbUser.iPg = user.iPg; // invite page (e.g. user profile)
+    if (user.iBy) dbUser.iBy = user.iBy; // invited by (user id)
+    if (user.iPo) dbUser.iPo = user.iPo; // invited on post (id)
+    if (user.iRf) dbUser.iRf = user.iRf; // referer of invite page (for analytics)
+    if (user.iPg) dbUser.iPg = user.iPg; // invite page (e.g. user profile)
 
-      userModel.save(dbUser, afterSave);
-    });
-  }
-
-  async function afterSave(storedUser) {
+    /** @type {any} */
+    const storedUser = await new Promise((resolve) =>
+      userModel.save(dbUser, resolve),
+    );
     if (!storedUser)
       return error(
         request,
@@ -155,50 +183,46 @@ exports.registerInvitedUser = async function (request, user, response) {
 
     userModel.removeInvite(user.inviteCode);
 
-    async function loginAndRedirectTo(url) {
-      // legacy auth/session
-      request.session = request.session || {};
-      request.session.whydUid = storedUser.id || storedUser._id; // CREATING SESSION
-      if (user.ajax) {
-        const json = { redirect: url, uId: '' + storedUser._id };
-        const renderJSON = (jsonData) => {
-          response[user.ajax == 'iframe' ? 'renderWrappedJSON' : 'renderJSON'](
-            jsonData,
-          );
-        };
-        if (user.includeUser) {
-          userApi.fetchUserData(storedUser, function (user) {
-            json.user = user;
-            renderJSON(json);
-          });
-        } else renderJSON(json);
-      } else response.renderHTML(htmlRedirect(url));
+    // the user is registered => the next steps must not prevent them from logging in
+    if (user.iBy)
+      await connectWithInviter(storedUser, user.iBy).catch((err) =>
+        logError(
+          `[register] connectWithInviter, uId: ${storedUser.id}, iBy: ${user.iBy}`,
+          err,
+        ),
+      );
 
-      console.log('sending welcome email', storedUser.email, storedUser.iBy);
-      const inviteSender = storedUser.iBy
-        ? await userModel.fetchAndProcessUserById(storedUser.iBy)
-        : null;
-      notifEmails.sendRegWelcomeAsync(storedUser, inviteSender);
+    await loginAndRedirectTo(storedUser, onboardingUrl || '/');
+
+    // let the promise run in the background => no await
+    sendWelcomeEmail(storedUser).catch((err) =>
+      logError(`[register] sendWelcomeEmail, uId: ${storedUser.id}`, err),
+    );
+  }
+
+  async function loginAndRedirectTo(storedUser, url) {
+    // legacy auth/session
+    request.session = request.session || {};
+    request.session.whydUid = storedUser.id || storedUser._id; // CREATING SESSION
+    if (!user.ajax) {
+      response.renderHTML(htmlRedirect(url));
+      return;
     }
-
-    // connect users
-    if (user.iBy) {
-      const inviteSender = {
-        id: user.iBy,
-        name: await userModel.fetchUserNameById(user.iBy),
-      };
-      follow(storedUser, inviteSender, 'invite');
-      follow(inviteSender, storedUser, 'invite');
-      notifModel.inviteAccepted(user.iBy, storedUser);
-    }
-
-    await loginAndRedirectTo(onboardingUrl || '/');
+    const json = { redirect: url, uId: '' + storedUser._id };
+    if (user.includeUser)
+      json.user = await new Promise((resolve) =>
+        userApi.fetchUserData(storedUser, resolve),
+      );
+    response[user.ajax === 'iframe' ? 'renderWrappedJSON' : 'renderJSON'](json);
   }
 
   if (user.iBy || checkInvites)
-    inviteController.checkInviteCode(request, user, response, function () {
-      registerUser(); // no await because we're in a (sync) callback
-    });
+    await inviteController.checkInviteCode(
+      request,
+      user,
+      response,
+      registerUser,
+    );
   else await registerUser();
 };
 
@@ -298,10 +322,10 @@ exports.controller = async function (request, getParams, response, features) {
     response.notFound(); // signups are managed by Auth0
   else if (request.method.toLowerCase() === 'post')
     // sent by (new) register form
-    exports.registerInvitedUser(request, request.body, response);
+    await exports.registerInvitedUser(request, request.body, response);
   else if (features.auth)
     // the legacy signup form can't be used when Auth0 is enabled.
     // note: don't redirect to /signup, to prevent an infinite loop if Auth0's session can't be read
     response.redirect('/');
-  else inviteController.renderRegisterPage(request, getParams, response);
+  else await inviteController.renderRegisterPage(request, getParams, response);
 };

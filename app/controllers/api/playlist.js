@@ -20,7 +20,7 @@ const PLAYLIST_IMAGE_UPDATE_FAILED =
 const USER_FACING_ERRORS = [
   'invalid uId',
   'invalid playlist id',
-  'playlist not found', // from features.deletePlaylist()
+  'playlist not found', // also from features.deletePlaylist()
   'missing parameters',
   'invalid order',
   'invalid img parameter',
@@ -75,6 +75,7 @@ exports.actions = {
     }
     const imgPath = uploadCtr.getPlaylistImagePath({ uId, id });
     userModel.fetchPlaylist(uId, id, function (pl) {
+      if (!pl) return cb({ error: 'playlist not found' });
       if (!img.includes('blank'))
         uploadCtr.renameTo(img, imgPath, uId, (error) =>
           // Note: error was already logged by renameTo()

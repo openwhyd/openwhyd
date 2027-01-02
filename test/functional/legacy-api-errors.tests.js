@@ -7,6 +7,8 @@ const os = require('node:os');
 const path = require('node:path');
 const request = require('supertest');
 
+const genuine = require('../../app/genuine.js');
+const rateLimiters = require('../../app/lib/rate-limiting.js');
 const mongodb = require('../../app/models/mongodb.js');
 
 const uId = '507f1f77bcf86cd799439000';
@@ -32,6 +34,10 @@ describe('legacy API endpoints, when something goes wrong', () => {
   /** @type {any} */
   let notifModel;
   /** @type {any} */
+  let notifEmails;
+  /** @type {any} */
+  let searchModel;
+  /** @type {any} */
   let originalNotifModel;
   /** @type {string} */
   let appDir;
@@ -55,6 +61,8 @@ describe('legacy API endpoints, when something goes wrong', () => {
     Object.assign(require('../../app/models/config.js'), process.appParams);
     require('../../app/models/logging.js'); // adds renderJSON(), badRequest()...
     notifModel = require('../../app/models/notif.js');
+    notifEmails = require('../../app/models/notifEmails.js');
+    searchModel = require('../../app/models/search.js');
     const {
       Application,
     } = require('../../app/lib/my-http-wrapper/http/Application.js');
@@ -70,8 +78,16 @@ describe('legacy API endpoints, when something goes wrong', () => {
       ['GET', 'POST']
         .map((method) => `${method} /api/{_subCtr} -> controllers.subdir`)
         .concat([
+          'GET /search -> controllers.private.search',
           'GET /recent -> controllers.recentActivity',
           'GET /u/{id}/activity -> controllers.userLibrary',
+          'GET /u/{id}/subscribers -> controllers.userLibrary',
+          'GET /u/{id}/subscriptions -> controllers.userLibrary',
+          'GET /u/{id} -> controllers.userLibrary',
+          'GET /stream -> controllers.userLibrary',
+          'GET /digest -> controllers.private.digest',
+          'GET /u/{uId}/playlist/{plId}/edit -> controllers.private.playlistOrder',
+          'POST /register -> controllers.private.register',
         ])
         .join('\n'),
     );
@@ -98,6 +114,10 @@ describe('legacy API endpoints, when something goes wrong', () => {
   });
 
   beforeEach(() => {
+    // rate limiters are shared with the other test files
+    for (const limiter of Object.values(rateLimiters))
+      for (const ip of ['127.0.0.1', '::ffff:127.0.0.1'])
+        /** @type {any} */ (limiter).resetKey?.(ip);
     originalNotifModel = { ...notifModel };
     errors = [];
     console.error = (message) => errors.push(message);
@@ -752,14 +772,301 @@ describe('legacy API endpoints, when something goes wrong', () => {
     });
   });
 
-  describe('pages that list activities', () => {
+  it('responds with a generic error when /api/follow fails to update a subscription', async () => {
+    setCollections({ follow: { deleteOne: dbError } });
+    const response = await get(`/api/follow?action=delete&tId=${otherUId}`);
+    assertGenericError(response, /^\[api\.follow\] ERROR/);
+  });
+
+  it('does not disclose database errors when subscribers cannot be counted', async () => {
+    setCollections({
+      user: { findOne: findOneUser },
+      post: { aggregate: emptyAggregate },
+      follow: { countDocuments: dbError },
+    });
+    const response = await get('/api/user?includeSubscr=true').expect(200);
+    assert.equal(response.body.id, uId);
+    assert.equal(response.body.nbSubscribers, undefined);
+    assert.equal(response.body.nbSubscriptions, undefined);
+    assert.equal(errors.length, 2);
+  });
+
+  for (const pl of [[], [{ id: 1, name: 'pop' }]]) {
+    it(`responds when updating the image of an unknown playlist, for a user with ${pl.length} playlist(s)`, async () => {
+      setCollections({
+        user: {
+          findOne: async () => ({ _id: uId, name: 'test user', pl }),
+        },
+      });
+      mongodb.collections.user.findOne = /** @type {any} */ (
+        (query, callback) => callback(null, { _id: uId, pl })
+      );
+      const response = await post('/api/playlist', {
+        action: 'update',
+        id: '2',
+        img: '/images/blank_album.png',
+      }).expect(200);
+      assert.deepEqual(response.body, { error: 'playlist not found' });
+    });
+  }
+
+  describe('/search', () => {
+    let originalQuery;
+
+    beforeEach(() => {
+      originalQuery = searchModel.query;
+      searchModel.query = ({ _type, q }, callback) => {
+        const hits = [
+          { _type: 'post', _id: postId, name: 'a track' },
+          { _type: 'user', _id: otherUId, name: 'other user' },
+          { _type: 'playlist', _id: `${otherUId}_2`, name: 'a playlist' },
+        ];
+        callback({ q, hits: hits.filter((h) => !_type || h._type === _type) });
+      };
+      const track = { ...dbTrack };
+      setCollections({
+        post: {
+          ...findResults([track]),
+          find: () => ({
+            project: () => ({ toArray: async () => [{ ...track }] }),
+            sort: () => ({
+              hasNext: async () => false,
+              close: async () => {},
+            }),
+          }),
+          countDocuments: async () => 3,
+        },
+        follow: findResults([{ tId: otherUId }]),
+        user: {
+          findOne: async () => ({ _id: otherUId, name: 'other user' }),
+        },
+      });
+    });
+
+    afterEach(() => {
+      searchModel.query = originalQuery;
+    });
+
+    const dbTrack = {
+      _id: postId,
+      eId: '/yt/abc',
+      name: 'a track',
+      uId: otherUId,
+      uNm: 'other user',
+    };
+
+    it('returns posts, playlists with their author, and users', async () => {
+      const { body } = await get('/search?q=a&format=json').expect(200);
+      assert.equal(body.q, 'a');
+      assert.deepEqual(Object.keys(body.results), [
+        'posts',
+        'playlists',
+        'users',
+      ]);
+      assert.equal(body.results.posts[0].name, 'a track');
+      assert.equal(body.results.posts[0].isSubscribed, true);
+      const [playlist] = body.results.playlists;
+      assert.equal(playlist.name, 'a playlist');
+      assert.equal(playlist._id, '2');
+      assert.equal(playlist.nbTracks, 3);
+      assert.equal(playlist.lastPosts.length, 1);
+      assert.deepEqual(playlist.author, { _id: otherUId, name: 'other user' });
+      assert.equal(body.results.users[0].name, 'other user');
+    });
+
+    it('returns tracks and mentions', async () => {
+      const track = { id: postId, name: 'a track', score: 10 };
+      const addTrack = await get('/search?q=a&context=addTrack').expect(200);
+      assert.equal(addTrack.body.length, 1);
+      const { id, name, score } = addTrack.body[0];
+      assert.deepEqual({ id, name, score }, track);
+      const quick = await get('/search?q=a&context=quick').expect(200);
+      assert.equal(quick.body.results.myPosts[0].score, 0);
+      assert.equal(quick.body.results.theirPosts[0].score, 10);
+      const mention = await get('/search?q=a&context=mention').expect(200);
+      assert.deepEqual(
+        mention.body.hits.map(({ _id }) => _id),
+        [otherUId],
+      );
+    });
+
+    for (const { failing, params } of [
+      { failing: 'follow', params: 'format=json' },
+      { failing: 'user', params: 'format=json' },
+      { failing: 'post', params: 'format=json' },
+      { failing: 'follow', params: 'context=mention' },
+      { failing: 'follow', params: 'context=addTrack' },
+      { failing: 'follow', params: 'context=quick' },
+    ]) {
+      it(`responds 500 to "${params}" when the "${failing}" collection fails`, async () => {
+        Object.assign(
+          mongodb.collections[failing],
+          {
+            follow: findResults(dbError),
+            user: { findOne: dbError },
+            post: { countDocuments: dbError },
+          }[failing],
+        );
+        const response = await get(`/search?q=a&${params}`).expect(500);
+        assertGenericError(response, /^\[http\] GET \/search ERROR/);
+      });
+    }
+  });
+
+  describe('/digest', () => {
+    it('tells who liked and reposted tracks, and who subscribed', async () => {
+      setCollections({
+        activity: {
+          find: () => ({
+            toArray: async () => [
+              { id: otherUId, name: 'liker', like: { pId: postId } },
+            ],
+          }),
+        },
+        post: {
+          find: (query) => ({
+            project: () => ({
+              toArray: async () =>
+                query['repost.uId']
+                  ? [
+                      {
+                        _id: postId,
+                        eId: '/yt/b',
+                        name: 'reposted track',
+                        uId: otherUId,
+                        uNm: 'reposter',
+                        repost: { pId: postId },
+                      },
+                    ]
+                  : [{ _id: postId, eId: '/yt/a', name: 'liked track' }],
+            }),
+          }),
+        },
+        follow: findResults([{ uId: otherUId, uNm: 'follower', tId: uId }]),
+      });
+      const { text } = await get('/digest').expect(200);
+      for (const expected of [
+        'liked track',
+        'liker',
+        'reposted track',
+        'reposter',
+        'follower',
+      ])
+        assert.ok(text.includes(expected), `"${expected}" not found`);
+    });
+
+    it('responds 500 when the database fails', async () => {
+      setCollections({
+        activity: { find: () => ({ toArray: dbError }) },
+        post: findResults([]),
+        follow: findResults([]),
+      });
+      const response = await get('/digest').expect(500);
+      assertGenericError(response, /^\[http\] GET \/digest ERROR/);
+    });
+  });
+
+  it('renders the page to re-order the tracks of a playlist', async () => {
+    setCollections({
+      post: findResults([
+        {
+          _id: mongodb.ObjectId(postId),
+          eId: '/yt/a',
+          name: 'a track',
+          uId,
+          uNm: 'test user',
+        },
+      ]),
+      comment: findResults([]),
+      user: { find: () => ({ toArray: async () => [] }) },
+    });
+    const { text } = await get(`/u/${uId}/playlist/1/edit`).expect(200);
+    assert.ok(text.includes('a track'));
+  });
+
+  describe('/register', () => {
+    /** @param {object} params */
+    const register = (params = {}) => {
+      const ip = '1.2.3.4';
+      return request(app)
+        .post('/register')
+        .set('x-real-ip', ip)
+        .send({
+          ajax: 'true',
+          name: 'new user',
+          email: 'new-user@openwhyd.org',
+          password: 'dummy password',
+          sTk: genuine.makeSignupToken(process.appParams.genuineSignupSecret, {
+            connection: { remoteAddress: ip },
+          }),
+          ...params,
+        })
+        .timeout(1000);
+    };
+    const newUser = {
+      _id: otherUId,
+      name: 'new user',
+      email: 'new-user@openwhyd.org',
+    };
+    let originalSendRegWelcomeAsync;
+
+    beforeEach(() => {
+      originalSendRegWelcomeAsync = notifEmails.sendRegWelcomeAsync;
+      notifEmails.sendRegWelcomeAsync = () => {};
+      let saved = false;
+      setCollections({
+        user: {
+          findOne: (query, callback) => {
+            if (typeof callback !== 'function') return dbError(); // e.g. when fetching the inviter
+            callback(null, saved || query._id ? { ...newUser } : null);
+          },
+          updateOne: (query, update, options, callback) => {
+            saved = true;
+            callback(null);
+          },
+        },
+        invite: {
+          findOne: (query, callback) => callback(null, { _id: postId }),
+          deleteOne: (query, callback) => callback(null),
+        },
+        post: { countDocuments: async () => 0 },
+        follow: { countDocuments: async () => 0 },
+      });
+    });
+
+    afterEach(() => {
+      notifEmails.sendRegWelcomeAsync = originalSendRegWelcomeAsync;
+    });
+
+    it('registers a user', async () => {
+      const response = await register({ includeUser: true }).expect(200);
+      const { redirect, uId: newUId, user } = response.body;
+      assert.deepEqual(
+        { redirect, newUId, name: user.name },
+        { redirect: '/', newUId: otherUId, name: 'new user' },
+      );
+      assert.deepEqual(errors, []);
+    });
+
+    it('registers an invited user, even if their inviter cannot be fetched', async () => {
+      const response = await register({ iBy: uId, inviteCode: postId });
+      assert.deepEqual(response.body, { redirect: '/', uId: otherUId });
+      assert.equal(errors.length, 1);
+      assert.match(errors[0], /^\[register\] connectWithInviter, .*db error/);
+    });
+  });
+
+  describe('pages that depend on subscriptions', () => {
     beforeEach(() => {
       setCollections({
         user: { findOne: findOneUser, ...findResults([]) },
         post: {
           aggregate: emptyAggregate,
           countDocuments: async () => 0,
-          ...findResults([]),
+          find: () => ({
+            project: () => ({ toArray: async () => [] }),
+            sort: () => ({ hasNext: async () => false, close: async () => {} }),
+          }),
         },
         activity: { find: () => ({ toArray: async () => [] }) },
         follow: {
@@ -773,12 +1080,19 @@ describe('legacy API endpoints, when something goes wrong', () => {
             },
           ]),
           countDocuments: async () => 0,
-          findOne: (query, callback) => callback(null, null),
+          findOne: async () => null,
         },
       });
     });
 
-    for (const url of ['/recent', `/u/${uId}/activity`]) {
+    for (const url of [
+      '/recent',
+      '/stream',
+      `/u/${uId}`,
+      `/u/${uId}/activity`,
+      `/u/${uId}/subscribers`,
+      `/u/${uId}/subscriptions`,
+    ]) {
       it(`${url} renders the page`, async () => {
         const { text } = await get(url).expect(200);
         assert.match(text, /<html/);

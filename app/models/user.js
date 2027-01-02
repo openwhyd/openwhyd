@@ -484,26 +484,9 @@ exports.renderDataExport = async function (response, userId) {
 
 // signup list (from landing)
 
-exports.fetchEmail = function (email, callback) {
-  mongodb.collections['email'].findOne(
-    { _id: emailModel.normalize(email) },
-    callback,
-  );
-};
-
-exports.deleteEmails = function (emailArray, callback) {
-  mongodb.collections['email'].deleteMany(
-    { _id: { $in: emailArray } },
-    callback,
-  );
-};
-
-exports.storeEmail = function (email) {
-  mongodb.collections['email'].updateOne(
-    { _id: emailModel.normalize(email) },
-    { date: new Date() },
-    { upsert: true },
-  );
+/** Callers must handle the rejection of the returned promise. */
+exports.deleteEmails = async function (emailArray) {
+  await mongodb.collections['email'].deleteMany({ _id: { $in: emailArray } });
 };
 
 // invites
@@ -590,13 +573,10 @@ exports.removeInviteByEmail = function (emailList, handler) {
 
 // playlist management
 
+/** Calls `cb` with the playlist, or undefined if it was not found. */
 exports.fetchPlaylist = function (uId, plId, cb) {
   exports.fetchByUid(uId, function (user) {
-    if (user && user.pl && user.pl.length)
-      for (const i in user.pl) {
-        if (user.pl[i].id == plId) return cb(user.pl[i]);
-      }
-    else if (cb) cb();
+    cb(user?.pl?.find(({ id }) => String(id) === String(plId)));
   });
 };
 
@@ -618,7 +598,9 @@ exports.hasPlaylistNameByUid = function (uId, name, cb) {
 
 exports.setPlaylist = function (uId, plId, upd, handler) {
   upd = upd || {};
-  fetch({ _id: '' + uId }, function (err, user) {
+  exports.fetchByUid('' + uId, function (user) {
+    if (!user) return handler?.(); // e.g. db error, already logged by fetchByUid()
+    /** @type {any} */
     let found = true;
     user.pl = user.pl || [];
     for (const i in user.pl)

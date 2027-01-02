@@ -19,18 +19,18 @@ const MAX_PLAYLIST_THUMBS = 3;
 const MAX_IN_ADD_RESULTS = 5;
 const MAX_NB_MENTION_SUGGESTIONS = 6;
 
+const querySearchIndex = (q) =>
+  new Promise((resolve) => searchModel.query(q, resolve));
+
 /** submits a query and returns results as {post:[], user:[], playlist:[]} **/
-function fetchResultsPerType(q, cb) {
-  searchModel.query(q, function (r) {
-    const resultsPerType = {};
-    if (r && r.hits)
-      for (const i in r.hits) {
-        const item = r.hits[i];
-        resultsPerType[item._type] = resultsPerType[item._type] || [];
-        resultsPerType[item._type].push(template.makeResultObject(item));
-      }
-    cb(resultsPerType);
-  });
+async function fetchResultsPerType(q) {
+  const results = await querySearchIndex(q);
+  const resultsPerType = {};
+  for (const item of results?.hits ?? []) {
+    resultsPerType[item._type] = resultsPerType[item._type] || [];
+    resultsPerType[item._type].push(template.makeResultObject(item));
+  }
+  return resultsPerType;
 }
 
 function toObjectIdList(hits) {
@@ -60,83 +60,63 @@ function removeEmptyItems(posts) {
 
 /** fetch extended posts/users/playlists data from db, given a list of simple result objects **/
 const fetchDataByType = {
-  track: function (hits, cb) {
-    this.post(hits, cb);
-    // same as below
-  },
-  post: function (hits, cb) {
+  post: async function (hits) {
     const idList = toObjectIdList(hits);
-    postModel.fetchPosts(
+    const itemSet = {};
+    await postModel.fetchPosts(
       { _id: { $in: idList } },
       {},
       { limit: MAX_RESULTS },
       function (items) {
-        //sort items by search score
-        const itemSet = {};
-        for (const i in items)
-          if (items[i]) itemSet['' + items[i]._id] = items[i];
-        items = [];
-        for (const i in idList) items.push(itemSet['' + idList[i]]);
-        cb(items);
+        for (const item of items) itemSet['' + item._id] = item;
       },
     );
+    return idList.map((id) => itemSet['' + id]); // sort items by search score
   },
-  user: function (hits, cb) {
+  user: async function (hits) {
     // for each user, fetch last track
     //userModel.fetchMulti({_id:{$in:idList}}, {limit: MAX_RESULTS}, cb);
-    const idList = toObjectIdList(hits);
     const userList = [];
-    function next() {
-      if (!idList.length) return cb(userList);
-      const uid = '' + idList.shift();
-      postModel.fetchByAuthors([uid], { limit: 1 }, async function (posts) {
-        const user = await userModel.fetchAndProcessUserById(uid);
-        if (user)
-          userList.push({
-            _id: uid,
-            name: user.name,
-            lastTrack: (posts || []).length ? posts[0] : undefined,
-          });
-        next();
+    for (const id of toObjectIdList(hits)) {
+      const uid = '' + id;
+      let lastTrack;
+      await postModel.fetchByAuthors([uid], { limit: 1 }, (posts) => {
+        lastTrack = posts[0];
       });
+      const user = await userModel.fetchAndProcessUserById(uid);
+      if (user) userList.push({ _id: uid, name: user.name, lastTrack });
     }
-    next();
+    return userList;
   },
-  playlist: function (hits, cb) {
+  playlist: async function (hits) {
     // for each playlist, fetch number of tracks and 3 last tracks (for thumbs)
-    const playlists = (hits || []).slice();
     const result = [];
-    for (const i in playlists)
-      playlists[i].idParts = ('' + (playlists[i]._id || playlists[i].id)).split(
-        '_',
+    for (const playlist of hits ?? []) {
+      const idParts = ('' + (playlist._id || playlist.id)).split('_');
+      const [uId, plId] = idParts;
+      const nbTracks = await postModel.countPlaylistPosts(uId, plId);
+      if (!nbTracks) continue;
+      let lastPosts = [];
+      await postModel.fetchPlaylistPosts(
+        uId,
+        plId,
+        { limit: MAX_PLAYLIST_THUMBS - 1 },
+        (posts) => {
+          lastPosts = posts;
+        },
       );
-    function next(i) {
-      if (i >= playlists.length) return cb(result);
-      const pl = playlists[i];
-      postModel.countPlaylistPosts(pl.idParts[0], pl.idParts[1], function (c) {
-        if (!c) next(i + 1);
-        else {
-          playlists[i]._id = pl.idParts[1];
-          playlists[i].nbTracks = c;
-          playlists[i].author = mongodb.getPublicProfileFromId(pl.idParts[0]);
-
-          postModel.fetchPlaylistPosts(
-            pl.idParts[0],
-            pl.idParts[1],
-            { limit: MAX_PLAYLIST_THUMBS - 1 },
-            function (posts) {
-              for (const j in posts)
-                if (posts[j].img)
-                  posts[j].img = posts[j].img.replace('http:', '');
-              playlists[i].lastPosts = posts;
-              result.push(playlists[i]);
-              next(i + 1);
-            },
-          );
-        }
+      for (const post of lastPosts)
+        if (post.img) post.img = post.img.replace('http:', '');
+      result.push({
+        ...playlist,
+        idParts,
+        _id: plId,
+        nbTracks,
+        author: await mongodb.getPublicProfileFromId(uId),
+        lastPosts,
       });
     }
-    next(0);
+    return result;
   },
 };
 
@@ -146,10 +126,6 @@ function sortByDecreasingScore(a, b) {
 
 /** re-order posts/users/playlists based on data quality/quantity and subscriptions **/
 const sortByType = {
-  track: function (items) {
-    return items;
-    // no sorting (algolia does it)
-  },
   post: function (items, myUid, followedUids) {
     for (const i in items) {
       if (!items[i]) continue;
@@ -187,200 +163,150 @@ const sortByType = {
   },
 };
 
-function processPosts(results, params, cb) {
-  params = params || {};
-  if (!results || !results.length) return cb([]);
-  fetchDataByType['post'](results, function (posts = []) {
-    if (!posts.length) return cb([]);
-    function populateSortAndReturn(followedUids) {
-      function mapping(p) {
-        return {
-          id: p._id,
-          eId: p.eId,
-          url: config.translateEidToUrl(p.eId),
-          img: p.img,
-          name: p.name,
-          uId: p.uId,
-          uNm: p.uNm,
-          score: followedUids[p.uId] ? 10 : 0,
-        };
-      }
-      cb(
-        removeDuplicates(removeEmptyItems(posts))
-          .map(mapping)
-          .sort(sortByDecreasingScore)
-          .slice(0, params.limit || MAX_IN_ADD_RESULTS),
-      );
-    }
-    if (params.uid)
-      followModel.fetchSubscriptionSet(params.uid, populateSortAndReturn);
-    else populateSortAndReturn({});
-  });
+async function processPosts(results, { uid = undefined } = {}) {
+  if (!results?.length) return [];
+  const posts = await fetchDataByType.post(results);
+  const followedUids = uid ? await followModel.fetchSubscriptionSet(uid) : {};
+  return removeDuplicates(removeEmptyItems(posts))
+    .map((p) => ({
+      id: p._id,
+      eId: p.eId,
+      url: config.translateEidToUrl(p.eId),
+      img: p.img,
+      name: p.name,
+      uId: p.uId,
+      uNm: p.uNm,
+      score: followedUids[p.uId] ? 10 : 0,
+    }))
+    .sort(sortByDecreasingScore)
+    .slice(0, MAX_IN_ADD_RESULTS);
 }
 
 //========================
 // index query helpers
 
-function fetchMyPosts(q, uid, cb) {
-  searchModel.query(
-    {
-      _type: 'post',
-      q: q,
-      uId: uid,
-      limit: MAX_IN_ADD_RESULTS * 2,
-    },
-    cb,
-  );
-}
-
-function fetchTheirPosts(q, uid, cb) {
-  searchModel.query(
-    {
-      _type: 'post',
-      q: q,
-      excludeUid: uid,
-      limit: MAX_IN_ADD_RESULTS * 2,
-      //sort: [/*{_score: "desc"},*/ {_uid:{order: "asc", ignore_unmapped: true}}]
-    },
-    cb,
-  );
-}
-
-function fetchSearchPage(myUid, q, cb) {
-  fetchResultsPerType({ q: q }, function (resultsPerType) {
-    followModel.fetchSubscriptionSet(myUid, function (followedUids) {
-      const types = ['user', 'playlist', 'post'];
-      const results = {};
-      (function next() {
-        if (!types.length) {
-          return cb(results);
-        }
-        const type = types.pop();
-        fetchDataByType[type](resultsPerType[type], function (items) {
-          sortByType[type](items, myUid, followedUids);
-          results[type + 's'] = items;
-          next();
-        });
-      })();
-    });
+const fetchMyPosts = (q, uid) =>
+  querySearchIndex({
+    _type: 'post',
+    q: q,
+    uId: uid,
+    limit: MAX_IN_ADD_RESULTS * 2,
   });
+
+const fetchTheirPosts = (q, uid) =>
+  querySearchIndex({
+    _type: 'post',
+    q: q,
+    excludeUid: uid,
+    limit: MAX_IN_ADD_RESULTS * 2,
+    //sort: [/*{_score: "desc"},*/ {_uid:{order: "asc", ignore_unmapped: true}}]
+  });
+
+async function fetchSearchPage(myUid, q) {
+  const resultsPerType = await fetchResultsPerType({ q: q });
+  const followedUids = await followModel.fetchSubscriptionSet(myUid);
+  const results = {};
+  for (const type of ['post', 'playlist', 'user']) {
+    const items = await fetchDataByType[type](resultsPerType[type]);
+    results[type + 's'] = sortByType[type](items, myUid, followedUids);
+  }
+  return results;
 }
 
+/** Callers must handle the rejection of the returned promise, e.g. in case of database error. */
 exports.controller = async function (request, reqParams, response) {
   reqParams = reqParams || {};
-  function renderSearchPage(q, cb) {
-    fetchSearchPage(request.getUid(), q, async function (results) {
-      results.posts = results.posts ?? results.tracks;
-      if (reqParams.format == 'json') cb({ q: q, results: results });
-      else cb(await template.renderSearchPage(results, reqParams));
-    });
+  async function renderSearchPage(q) {
+    const results = await fetchSearchPage(request.getUid(), q);
+    return reqParams.format === 'json'
+      ? { q: q, results: results }
+      : template.renderSearchPage(results, reqParams);
   }
 
-  function renderResultsBox(q, format, cb) {
-    fetchResultsPerType({ q: q }, function (resultsPerType) {
-      resultsPerType.posts = resultsPerType.posts ?? resultsPerType.tracks;
-      if (format == 'html') template.renderResultBox(q, resultsPerType, cb);
-      else cb({ q: q, results: resultsPerType });
-    });
+  async function renderResultsBox(q, format) {
+    const resultsPerType = await fetchResultsPerType({ q: q });
+    return format === 'html'
+      ? new Promise((resolve) =>
+          template.renderResultBox(q, resultsPerType, resolve),
+        )
+      : { q: q, results: resultsPerType };
   }
 
-  function fetchQuickResults(uid, q, cb) {
+  async function fetchQuickResults(uid, q) {
     if (!uid) {
       console.log('user is not logged in');
-      cb({ error: 'you must be logged in to use that feature' });
-    } else
-      fetchMyPosts(q, uid, function (myResults) {
-        //console.log("myResults", myResults);
-        fetchTheirPosts(q, uid, function (theirResults) {
-          //console.log("theirResults", myResults);
-          processPosts(
-            (theirResults || {}).hits,
-            { uid: uid },
-            function (theirPosts) {
-              processPosts((myResults || {}).hits, {}, function (myPosts) {
-                cb({
-                  q: q,
-                  results: {
-                    myPosts: myPosts,
-                    theirPosts: theirPosts,
-                  },
-                });
-              });
-            },
-          );
-        });
-      });
+      return { error: 'you must be logged in to use that feature' };
+    }
+    const myResults = await fetchMyPosts(q, uid);
+    const theirResults = await fetchTheirPosts(q, uid);
+    const theirPosts = await processPosts(theirResults?.hits, { uid });
+    const myPosts = await processPosts(myResults?.hits);
+    return { q: q, results: { myPosts, theirPosts } };
   }
 
-  function renderFilteredFeed(uid, q, cb) {
-    searchModel.query({ q: q, uId: uid }, function (results) {
-      // uid is provided => only posts results will be returned
-      fetchDataByType['post']((results || {}).hits || [], function (posts) {
-        if (reqParams.format == 'html')
-          template.renderPosts(posts, reqParams.loggedUser, cb);
-        else cb({ q: q, uId: uid, results: posts });
-      });
-    });
+  async function renderFilteredFeed(uid, q) {
+    const results = await querySearchIndex({ q: q, uId: uid });
+    // uid is provided => only posts results will be returned
+    const posts = await fetchDataByType.post(results?.hits);
+    return reqParams.format === 'html'
+      ? new Promise((resolve) =>
+          template.renderPosts(posts, reqParams.loggedUser, resolve),
+        )
+      : { q: q, uId: uid, results: posts };
   }
 
-  function fetchOtherTracks(uid, q, cb) {
+  async function fetchOtherTracks(uid, q) {
     console.log('fetchOtherTracks', uid, q);
-    fetchTheirPosts(q, uid, function (_results = {}) {
-      const results = _results.hits || [];
-      processPosts(results, { uid: uid }, function (posts) {
-        cb(posts);
-      });
-    });
+    const results = await fetchTheirPosts(q, uid);
+    return processPosts(results?.hits, { uid });
   }
 
-  function fetchQuickUsers(uid, q, cb) {
-    followModel.fetchSubscriptionSet(uid, function (followed) {
-      const sorted = [];
-      searchModel.query(
-        { _type: 'user', q: reqParams.q, limit: MAX_NB_MENTION_SUGGESTIONS },
-        function (users) {
-          const hits = users?.hits || [];
-          for (let i = hits.length - 1; i > -1; --i) {
-            const u = hits[i];
-            sorted[followed[u._id] ? 'unshift' : 'push'](u);
-          }
-          cb({ hits: sorted });
-        },
-      );
+  async function fetchQuickUsers(uid, q) {
+    const followed = await followModel.fetchSubscriptionSet(uid);
+    const users = await querySearchIndex({
+      _type: 'user',
+      q,
+      limit: MAX_NB_MENTION_SUGGESTIONS,
     });
-    // TODO: boost matches by handle
+    const sorted = [];
+    const hits = users?.hits || [];
+    for (let i = hits.length - 1; i > -1; --i) {
+      const u = hits[i];
+      sorted[followed[u._id] ? 'unshift' : 'push'](u);
+    }
+    return { hits: sorted };
+    // note: matches by handle could be boosted
   }
 
   // FINAL RENDERING
 
-  const renderHTML = response.renderHTML.bind(response);
-  const renderJSON = response.renderJSON.bind(response);
-
-  function render(data) {
-    return (reqParams.format == 'json' ? renderJSON : renderHTML)(data);
-  }
+  const render = (data) =>
+    reqParams.format === 'json'
+      ? response.renderJSON(data)
+      : response.renderHTML(data);
 
   request.logToConsole('search.controller', reqParams);
   reqParams.loggedUser = await request.getUser();
 
-  // track filter (from user profile)
-  if (reqParams.q && reqParams.uid)
-    renderFilteredFeed(reqParams.uid, reqParams.q, render);
-  // mentions (for comments)
-  else if (reqParams.q && reqParams.context == 'mention')
-    fetchQuickUsers((reqParams.loggedUser || {}).id, reqParams.q, renderJSON);
-  // tracks posted by other users (from add track dialog)
-  else if (reqParams.q && reqParams.context == 'addTrack')
-    fetchOtherTracks((reqParams.loggedUser || {}).id, reqParams.q, renderJSON);
-  // prevent crash
-  // combination of tracks posted by me and other users (from /mobile web interface)
-  else if (reqParams.q && reqParams.context == 'quick')
-    fetchQuickResults((reqParams.loggedUser || {}).id, reqParams.q, renderJSON);
-  // quick/autocomplete search (from header bar)
-  else if (reqParams.q && reqParams.context == 'header')
-    renderResultsBox(reqParams.q, reqParams.format, render);
-  // main search (triggered from header bar)
-  else if (reqParams.q) renderSearchPage(reqParams.q, render);
+  const { q, uid, context } = reqParams;
+  const loggedUid = reqParams.loggedUser?.id;
+
   // main search page (default case)
-  else renderHTML(await template.renderSearchPage(null, reqParams));
+  if (!q) response.renderHTML(await template.renderSearchPage(null, reqParams));
+  // track filter (from user profile)
+  else if (uid) render(await renderFilteredFeed(uid, q));
+  // mentions (for comments)
+  else if (context === 'mention')
+    response.renderJSON(await fetchQuickUsers(loggedUid, q));
+  // tracks posted by other users (from add track dialog)
+  else if (context === 'addTrack')
+    response.renderJSON(await fetchOtherTracks(loggedUid, q));
+  // combination of tracks posted by me and other users (from /mobile web interface)
+  else if (context === 'quick')
+    response.renderJSON(await fetchQuickResults(loggedUid, q));
+  // quick/autocomplete search (from header bar)
+  else if (context === 'header')
+    render(await renderResultsBox(q, reqParams.format));
+  // main search (triggered from header bar)
+  else render(await renderSearchPage(q));
 };

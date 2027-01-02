@@ -7,6 +7,7 @@
 
 const snip = require('../snip.js');
 const mongodb = require('./mongodb.js');
+const { logError } = require('../lib/log-error.js');
 const ObjectId = mongodb.ObjectId;
 
 const COLNAME = 'follow';
@@ -56,7 +57,10 @@ async function fetchArray(
 }
 
 exports.get = function (followObj, dbHandler) {
-  mongodb.collections[COLNAME].findOne(followObj, dbHandler);
+  mongodb.collections[COLNAME].findOne(followObj).then(
+    (res) => dbHandler(null, res),
+    (err) => dbHandler(err),
+  );
 };
 
 exports.add = function (followObj, dbHandler) {
@@ -75,31 +79,31 @@ exports.add = function (followObj, dbHandler) {
   );
 };
 
-exports.remove = function (uId, tId, dbHandler) {
-  mongodb.collections[COLNAME].deleteOne({ uId: uId, tId: tId }, dbHandler);
-};
-
 exports.fetch = function (q, options, callback) {
   return fetchArray(q, options, callback);
 };
 
 exports.remove = function (uId, tId, dbHandler) {
-  mongodb.collections[COLNAME].deleteOne({ uId: uId, tId: tId }, dbHandler);
-};
-
-exports.countSubscriptions = function (uId, cb) {
-  mongodb.collections[COLNAME].countDocuments({ uId: '' + uId }).then(
-    (res) => cb(res),
-    (error) => cb({ error }),
+  mongodb.collections[COLNAME].deleteOne({ uId: uId, tId: tId }).then(
+    (res) => dbHandler(null, res),
+    (err) => dbHandler(err),
   );
 };
 
-exports.countSubscribers = function (uId, cb) {
-  mongodb.collections[COLNAME].countDocuments({ tId: '' + uId }).then(
+/** Calls `cb` with undefined if the query fails: the error is logged. */
+function count(query, cb) {
+  mongodb.collections[COLNAME].countDocuments(query).then(
     (res) => cb(res),
-    (error) => cb({ error }),
+    (err) => {
+      logError(`[follow] count, query: ${JSON.stringify(query)}`, err);
+      cb(undefined);
+    },
   );
-};
+}
+
+exports.countSubscriptions = (uId, cb) => count({ uId: '' + uId }, cb);
+
+exports.countSubscribers = (uId, cb) => count({ tId: '' + uId }, cb);
 
 /** Callers must handle the rejection of the returned promise: `callback` is not called if a query fails. */
 exports.fetchUserSubscriptions = async function (uid, callback) {
@@ -118,24 +122,33 @@ exports.fetchUserSubscriptions = async function (uid, callback) {
 
 // HELPERS
 
-exports.fetchSubscriptionSet = function (uid, callback) {
-  fetchArray(
+/** Callers must handle the rejection of the returned promise: `callback` is not called if the query fails. */
+exports.fetchSubscriptionSet = async function (uid, callback = undefined) {
+  const subscriptions = await fetchArray(
     { uId: uid },
     { fields: { _id: 0, tId: 1 } },
-    function (subscriptions) {
-      callback(snip.objArrayToSet(subscriptions, 'tId'));
-    },
   );
+  const subscriptionSet = snip.objArrayToSet(subscriptions, 'tId');
+  callback?.(subscriptionSet);
+  return subscriptionSet;
 };
 
-exports.fetchSubscriptionArray = function (uid, cb) {
-  fetchArray({ uId: uid }, { fields: { _id: 0, tId: 1 } }, function (subscr) {
-    for (const i in subscr) subscr[i] = subscr[i].tId;
-    cb(subscr);
-  });
+/** Callers must handle the rejection of the returned promise: `callback` is not called if the query fails. */
+exports.fetchSubscriptionArray = async function (uid, callback = undefined) {
+  const subscriptions = await fetchArray(
+    { uId: uid },
+    { fields: { _id: 0, tId: 1 } },
+  );
+  const uidList = subscriptions.map(({ tId }) => tId);
+  callback?.(uidList);
+  return uidList;
 };
 
-exports.fetchSubscriptionHistory = function (options, callback) {
+/** Callers must handle the rejection of the returned promise: `callback` is not called if the query fails. */
+exports.fetchSubscriptionHistory = async function (
+  options,
+  callback = undefined,
+) {
   options = options || {};
   const q = {};
   if (options.fromUId) q.uId = { $in: options.fromUId };
@@ -150,7 +163,7 @@ exports.fetchSubscriptionHistory = function (options, callback) {
   if (options.after) q._id = { $lt: ObjectId('' + options.after) };
   else if (options.until)
     q._id = { $gt: mongodb.ObjectId(mongodb.dateToHexObjectId(options.until)) };
-  fetchArray(
+  return fetchArray(
     q,
     { sort: [['_id', 'desc']], limit: options.limit || HISTORY_LIMIT },
     callback,

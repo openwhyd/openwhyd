@@ -102,7 +102,9 @@ module.exports = tseslint.config(
     files: [
       'app/{api-v2,domain,features,infrastructure,lib,workers}/**/*.{js,ts}',
       'app/controllers/api/**/*.js',
-      'app/models/{activity,comment,notif,post}.js',
+      'app/controllers/private/**/*.js',
+      'app/controllers/invite.js',
+      'app/models/**/*.js',
       'test/{functional,unit}/**/*.js',
     ],
     rules: {
