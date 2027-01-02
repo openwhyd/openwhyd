@@ -1,3 +1,10 @@
+## [1.71.2](https://github.com/openwhyd/openwhyd/compare/v1.71.1...v1.71.2) (2027-01-02)
+
+
+### Bug Fixes
+
+* **api:** respond to follow, notif and post requests when a promise is rejected ([#1057](https://github.com/openwhyd/openwhyd/issues/1057)) ([b27f989](https://github.com/openwhyd/openwhyd/commit/b27f989ad60c9230ab6e292c54295d55895f24be))
+
 ## [1.71.1](https://github.com/openwhyd/openwhyd/compare/v1.71.0...v1.71.1) (2027-01-01)
 
 
