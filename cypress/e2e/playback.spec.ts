@@ -79,7 +79,7 @@ context('Playback', () => {
     cy.visit('/bc/harissa/rooftop');
     cy.get(`.post a.thumb`).click();
 
-    // should not wait for Playem's timeout (10 seconds)
+    // should not wait for the 12 seconds timeout, cf playTimeoutMs in whydPlayer.js
     cy.contains('we could not play', { timeout: 5000 }).should('be.visible');
   });
 
@@ -96,7 +96,7 @@ context('Playback', () => {
       cy.visit('/u/000000000000000000000002'); // profile page of user 'dummy'
       cy.contains('.post', 'Broken track').find('a.thumb').click();
 
-      // should not wait for Playem's timeout (10 seconds)
+      // should not wait for Playem's timeout (at least 10 seconds)
       cy.get('#trackTitle', { timeout: 5000 }).should(
         'contain.text',
         'Working track',

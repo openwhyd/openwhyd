@@ -105,9 +105,10 @@ function ProgressBar(p = {}) {
 /////////////////////////////////////////////////////////////////////////////////
 
 function WhydPlayer() {
-  // Playem ignores the preferences passed to its constructor => defaults apply:
-  // it loops, and gives 10 seconds for tracks to (try to) start playing
-  window.playem = new window.Playem();
+  window.playem = new window.Playem({
+    loop: true,
+    playTimeoutMs: 12 * 1000, // give 12 seconds for tracks to (try to) start playing
+  });
   let currentTrack = null;
   let isPlaying = false;
   let isShuffle = false;
