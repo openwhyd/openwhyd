@@ -1,3 +1,10 @@
+## [1.71.5](https://github.com/openwhyd/openwhyd/compare/v1.71.4...v1.71.5) (2027-01-02)
+
+
+### Bug Fixes
+
+* **api:** respond to user, playlist and post edit requests when a promise is rejected ([#1067](https://github.com/openwhyd/openwhyd/issues/1067)) ([bf0d12e](https://github.com/openwhyd/openwhyd/commit/bf0d12e61d4ba97cc4a031e44bbff597f6a790d7)), closes [#1057](https://github.com/openwhyd/openwhyd/issues/1057) [#1065](https://github.com/openwhyd/openwhyd/issues/1065)
+
 ## [1.71.4](https://github.com/openwhyd/openwhyd/compare/v1.71.3...v1.71.4) (2027-01-02)
 
 
