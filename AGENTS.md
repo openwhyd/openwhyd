@@ -27,6 +27,7 @@ Guidelines for AI agents (and humans) changing Openwhyd. See also [docs/CONTRIBU
 - Cypress: `CYPRESS_SKIP_APPLITOOLS_TESTS=true node_modules/.bin/cypress run --spec cypress/e2e/<spec>.ts` against the container. `public/` is baked into the image, so rebuild it after client changes. Delete `cypress/screenshots` and `cypress/videos` afterwards (they are not git-ignored).
 - The test db (`openwhyd_test`, mongo on port 27117) is reset by tests: don't keep data you care about there.
 - In Claude cloud sessions, Cypress (its download is blocked), MongoDB and the Docker daemon are not available: run unit tests and linters there, and rely on [CI](#ci) for the API and Cypress tests. Install dependencies with `CYPRESS_INSTALL_BINARY=0 npm ci`, to skip the blocked download (depending on Cypress' version, it can make `npm ci` fail).
+- When a function starts returning a promise, run `npx eslint app` on `main` and on your branch, and compare their `no-floating-promises` warnings: callers can get new ones, even in files that the PR doesn't change. Fix them in the same PR: SonarCloud doesn't report them on the PR, and may fail on `main` once merged.
 - For a regression test, run it once without the fix (e.g. `git stash push -- <files>`) to prove that it catches the bug.
 
 ## CI

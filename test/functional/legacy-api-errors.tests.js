@@ -69,6 +69,10 @@ describe('legacy API endpoints, when something goes wrong', () => {
       path.join(appDir, 'config/app.route'),
       ['GET', 'POST']
         .map((method) => `${method} /api/{_subCtr} -> controllers.subdir`)
+        .concat([
+          'GET /recent -> controllers.recentActivity',
+          'GET /u/{id}/activity -> controllers.userLibrary',
+        ])
         .join('\n'),
     );
     app = new Application({
@@ -746,5 +750,46 @@ describe('legacy API endpoints, when something goes wrong', () => {
       const response = await get(`${url}?pId=${postId}`).expect(500);
       assert.match(response.text, /unexpected error/);
     });
+  });
+
+  describe('pages that list activities', () => {
+    beforeEach(() => {
+      setCollections({
+        user: { findOne: findOneUser, ...findResults([]) },
+        post: {
+          aggregate: emptyAggregate,
+          countDocuments: async () => 0,
+          ...findResults([]),
+        },
+        activity: { find: () => ({ toArray: async () => [] }) },
+        follow: {
+          ...findResults(async () => [
+            {
+              _id: mongodb.ObjectId(postId),
+              uId,
+              uNm: 'test user',
+              tId: otherUId,
+              tNm: 'bob',
+            },
+          ]),
+          countDocuments: async () => 0,
+          findOne: (query, callback) => callback(null, null),
+        },
+      });
+    });
+
+    for (const url of ['/recent', `/u/${uId}/activity`]) {
+      it(`${url} renders the page`, async () => {
+        const { text } = await get(url).expect(200);
+        assert.match(text, /<html/);
+        assert.deepEqual(errors, []);
+      });
+
+      it(`${url} responds 500 when subscriptions cannot be fetched`, async () => {
+        Object.assign(mongodb.collections.follow, findResults(dbError));
+        const response = await get(url).expect(500);
+        assertGenericError(response, /^\[http\] GET \/.* ERROR/);
+      });
+    }
   });
 });

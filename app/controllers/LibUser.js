@@ -26,11 +26,7 @@ const profileRenderer = require('./LibUserProfile.js');
 // DATA FETCHING HELPERS
 
 async function fetchPlaylists(options) {
-  return new Promise((resolve) => {
-    userModel.fetchPlaylists(options.user, {}, function (playlists) {
-      resolve(playlists);
-    });
-  });
+  return userModel.fetchPlaylists(options.user, {});
 }
 
 function fetchLikes(options, callback) {
@@ -78,14 +74,17 @@ function generateMixpanelCode(options) {
 
 const bareFormats = new Set(['json', 'links']);
 
-/** @param {FetchAndRenderOptions} options */
+/**
+ * Callers must handle the rejection of the returned promise, if any.
+ * @param {FetchAndRenderOptions} options
+ */
 function fetchAndRender(options, callback) {
   options.bodyClass = '';
 
   populatePaginationParameters(options);
 
   const renderer = options.playlistId ? playlistRenderer : profileRenderer;
-  renderer.fetchAndRender(options, (err, posts) => {
+  return renderer.fetchAndRender(options, (err, posts) => {
     if (err) return callback(err);
     if (bareFormats.has(options.format)) return callback(posts);
     if (!options.format && !options.embedW) {
@@ -217,7 +216,9 @@ async function renderUserLibrary(lib, user) {
     await new Promise((resolve) => fetchLikes(options, resolve));
     await new Promise((resolve) => fetchNbTracks(options, resolve));
   }
-  const feed = await new Promise((resolve) => fetchAndRender(options, resolve));
+  const feed = await new Promise((resolve, reject) => {
+    Promise.resolve(fetchAndRender(options, resolve)).catch(reject);
+  });
   renderResponse(feed, options, lib, user);
 }
 
