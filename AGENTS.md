@@ -76,6 +76,7 @@ jQuery dialogs in `public/html/dlg*.html` and scripts in `public/js/`:
 - Prevent duplicate submissions: disable "Save" while a request is pending.
 - A failed operation must not change the user's current selection (e.g. a failed upload must not select the default image).
 - Only delete temporary uploads once their replacement succeeded, or when the dialog is closed without saving.
+- `public/js/playem-*.js` are generated from the `playemjs` dependency: never edit them. Fix [PlayemJS](https://github.com/adrienjoly/playemjs) instead, then upgrade it, cf step 6 of [this procedure](docs/playemjs-fix-procedure.md#actual-procedure) (`npm install playemjs@...` alone silently keeps the old files).
 
 ## Pull requests
 
