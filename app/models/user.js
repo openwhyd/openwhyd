@@ -881,7 +881,7 @@ exports.renameUser = async function (features, uid, name, callback) {
  * Add fields from the db to each user of `subList`.
  * Callers must handle the rejection of the returned promise: `cb` is not called if the query fails.
  */
-exports.fetchUserFields = async function (subList, attrToCopy, cb) {
+exports.fetchUserFields = async function (subList, attrToCopy, cb = undefined) {
   if (!subList?.length) {
     cb?.();
     return;
@@ -898,11 +898,12 @@ exports.fetchUserFields = async function (subList, attrToCopy, cb) {
   cb?.(subList);
 };
 
-exports.fetchUserBios = function (subList, cb) {
+exports.fetchUserBios = function (subList, cb = undefined) {
   return exports.fetchUserFields(subList, ['name', 'bio'], cb);
 };
 
-exports.fetchPlaylists = async function (user, params, cb) {
+/** Callers must handle the rejection of the returned promise: `cb` is not called if the query fails. */
+exports.fetchPlaylists = async function (user, params, cb = undefined) {
   const pl = (user || {}).pl || [];
   const uId = (user || {}).id;
   const counts = await mongodb.collections['post']
@@ -916,11 +917,11 @@ exports.fetchPlaylists = async function (user, params, cb) {
     // necessary to make a sum, because playlist ids can be both stored as int and string
     plCount['' + counter._id] = (plCount['' + counter._id] || 0) + counter.c;
   });
-  cb(
-    pl.reverse().map(function (p) {
-      p.url = '/u/' + uId + '/playlist/' + p.id;
-      p.nbTracks = plCount['' + p.id] || 0;
-      return p;
-    }),
-  );
+  const playlists = [...pl].reverse().map(function (p) {
+    p.url = '/u/' + uId + '/playlist/' + p.id;
+    p.nbTracks = plCount['' + p.id] || 0;
+    return p;
+  });
+  cb?.(playlists);
+  return playlists;
 };

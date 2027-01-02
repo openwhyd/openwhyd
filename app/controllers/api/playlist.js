@@ -129,11 +129,9 @@ exports.handlePostRequest = async function (
   );
 };
 
-function fetchPlaylist(p, cb) {
-  p = p || {};
-  if (!p.id) return cb({ error: 'missing id parameter' });
-  const playlists = [], // output of the function
-    plIdSet = {},
+/** Callers must handle the rejection of the returned promise, e.g. in case of database error. */
+async function fetchPlaylists(p) {
+  const plIdSet = {},
     uidList = [];
   // expected format of each id: "<userId>_<playlistId>". Other ids are ignored,
   // because an invalid userId would make fetchMulti() throw and crash the app.
@@ -147,38 +145,33 @@ function fetchPlaylist(p, cb) {
     plIdSet[plId] = {};
     uidList.push(plId.split('_')[0]);
   }
-  userModel.fetchMulti(
+  const userList = await userModel.fetchMulti(
     { _id: { $in: uidList } },
     { fields: { name: 1, pl: 1 } },
-    function (userList) {
-      // populate userSet
-      const userSet = {};
-      for (const i in userList) userSet['' + userList[i]._id] = userList[i];
-      // populate plIdSet
-      for (const i in plIdSet) {
-        const plId = i.split('_');
-        const userPl = (userSet[plId[0]] || {}).pl || [];
-        for (const j in userPl)
-          if (userPl[j].id == plId[1]) plIdSet[i] = userPl[j];
-      }
-      // for each playlist, fetch number of tracks
-      (function next(i) {
-        if (i >= plIds.length) return cb(playlists);
-        const plId = plIds[i].split('_');
-        postModel.countPlaylistPosts(plId[0], plId[1], function (c) {
-          playlists.push({
-            id: plIds[i],
-            name: plIdSet[plIds[i]].name,
-            uId: plId[0],
-            uNm: (userSet[plId[0]] || {}).name,
-            plId: plId[1],
-            nbTracks: c,
-          });
-          next(i + 1);
-        });
-      })(0);
-    },
   );
+  // populate userSet
+  const userSet = {};
+  for (const user of userList) userSet['' + user._id] = user;
+  // populate plIdSet
+  for (const i in plIdSet) {
+    const plId = i.split('_');
+    const userPl = userSet[plId[0]]?.pl || [];
+    for (const pl of userPl) if ('' + pl.id === plId[1]) plIdSet[i] = pl;
+  }
+  // for each playlist, fetch number of tracks
+  const playlists = [];
+  for (const id of plIds) {
+    const [uId, plId] = id.split('_');
+    playlists.push({
+      id,
+      name: plIdSet[id].name,
+      uId,
+      uNm: userSet[uId]?.name,
+      plId,
+      nbTracks: await postModel.countPlaylistPosts(uId, plId),
+    });
+  }
+  return playlists;
 }
 
 exports.controller = async function (request, getParams, response, features) {
@@ -187,9 +180,6 @@ exports.controller = async function (request, getParams, response, features) {
   request.logToConsole('apiPost.controller', getParams);
   if (request.method.toLowerCase() === 'post')
     await exports.handlePostRequest(request, request.body, response, features);
-  else if (getParams.id)
-    fetchPlaylist(getParams, function (playlists) {
-      response.renderJSON(playlists);
-    });
+  else if (getParams.id) response.renderJSON(await fetchPlaylists(getParams));
   else response.badRequest();
 };

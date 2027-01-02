@@ -39,6 +39,8 @@ describe('legacy API endpoints, when something goes wrong', () => {
   let app;
   /** @type {string[]} */
   let errors;
+  /** @type {any} */
+  const features = {};
 
   before(() => {
     process.env.LAST_FM_API_KEY ??= 'dummy'; // required when loading the controller
@@ -71,11 +73,11 @@ describe('legacy API endpoints, when something goes wrong', () => {
     );
     app = new Application({
       appDir,
-      features: {},
+      features,
       uploadSettings: { uploadDir: appDir },
       // simulates a logged in user
       sessionMiddleware: (req, res, next) => {
-        const user = { id: uId, name: 'test user' };
+        const user = { _id: uId, id: uId, name: 'test user' };
         Object.assign(req, {
           logToConsole: () => {},
           getUid: () => uId,
@@ -99,6 +101,7 @@ describe('legacy API endpoints, when something goes wrong', () => {
   });
 
   afterEach(() => {
+    delete features.auth;
     Object.assign(console, originalConsole);
     Object.assign(notifModel, originalNotifModel);
     for (const name of Object.keys(mongodb.collections))
@@ -541,6 +544,207 @@ describe('legacy API endpoints, when something goes wrong', () => {
         _id: postId,
       }).expect(500);
       assertGenericError(response, /^\[http\] POST \/api\/post ERROR/);
+    });
+  });
+
+  /** Simulates findOne(), which is called with or without callback. */
+  const findOneUser = (query, callback) => {
+    const user = { _id: uId, name: 'test user', pl: [] };
+    return typeof callback === 'function'
+      ? callback(null, user)
+      : Promise.resolve(user);
+  };
+
+  const failingAggregate = () => ({ toArray: dbError });
+  const emptyAggregate = () => ({ toArray: async () => [] });
+
+  describe('/api/user', () => {
+    /** Simulates a collection whose queries depend on the field they filter on. */
+    const findSubscriptions = ({ subscriptions, subscribers }) => ({
+      find: (query) => ({
+        project: () => ({
+          toArray: async () => ('uId' in query ? subscriptions : subscribers),
+        }),
+      }),
+    });
+
+    it('returns the subscribers of a user, and tells which ones are followed by that user', async () => {
+      const thirdUId = '507f1f77bcf86cd799439002';
+      setCollections({
+        follow: findSubscriptions({
+          subscriptions: [{ uId, tId: otherUId, tNm: 'other user' }],
+          subscribers: [
+            { uId: otherUId, uNm: 'other user', tId: uId },
+            { uId: thirdUId, uNm: 'third user', tId: uId },
+          ],
+        }),
+        user: findResults([{ _id: otherUId, name: 'renamed', bio: 'hi' }]),
+      });
+      const { body } = await get(
+        `/api/user?id=${uId}&action=subscribers`,
+      ).expect(200);
+      assert.deepEqual(body, [
+        { id: otherUId, name: 'renamed', bio: 'hi', subscribed: true },
+        { id: thirdUId, name: 'third user' },
+      ]);
+    });
+
+    for (const { failing, action } of [
+      { failing: 'follow', action: 'subscriptions' },
+      { failing: 'user', action: 'subscriptions' },
+      { failing: 'follow', action: 'subscribers' },
+      { failing: 'user', action: 'subscribers' },
+    ]) {
+      it(`responds with a generic error to "${action}" when the "${failing}" collection fails`, async () => {
+        setCollections({
+          follow: findResults(async () => [{ uId: otherUId, tId: otherUId }]),
+          user: findResults([]),
+          [failing]: findResults(dbError),
+        });
+        const response = await get(
+          `/api/user?id=${otherUId}&action=${action}`,
+        ).expect(200);
+        assertGenericError(response, /^\[api\.user\.controller\] ERROR/);
+      });
+    }
+
+    it('responds with a generic error when the data of a user cannot be fetched', async () => {
+      setCollections({
+        user: { findOne: findOneUser },
+        post: { aggregate: failingAggregate },
+      });
+      for (const url of ['/api/user', `/api/user?id=${uId}`]) {
+        errors.length = 0;
+        const response = await get(url).expect(200);
+        assertGenericError(response, /^\[api\.user\.controller\] ERROR/);
+      }
+    });
+
+    it('responds with a generic error when the name cannot be updated', async () => {
+      setCollections({ user: { findOne: dbError } });
+      const response = await post('/api/user', { name: 'new name' }).expect(
+        200,
+      );
+      assertGenericError(response, /^\[api\.user\.controller\] ERROR/);
+    });
+
+    it('responds with a generic error when Auth0 fails to send the password email', async () => {
+      features.auth = { sendPasswordChangeRequest: dbError };
+      setCollections({ user: { findOne: findOneUser } });
+      const response = await post('/api/user', { pwd: 'dummy' }).expect(200);
+      assertGenericError(response, /^\[api\.user\.controller\] ERROR/);
+    });
+
+    for (const field of ['img', 'cvrImg', 'pwd']) {
+      it(`responds to the update of "${field}", even if the user is not found`, async () => {
+        setCollections({
+          user: { findOne: (query, callback) => callback(null, null) },
+        });
+        const response = await post('/api/user', { [field]: 'dummy' });
+        assert.deepEqual(response.body, { error: 'user not found' });
+      });
+    }
+
+    it('ignores actions that are inherited from Object', async () => {
+      setCollections({
+        user: { findOne: findOneUser },
+        post: { aggregate: emptyAggregate },
+      });
+      const response = await get('/api/user?action=constructor').expect(200);
+      assert.equal(response.body.id, uId);
+      assert.equal(response.body.loggedUser, undefined);
+    });
+  });
+
+  describe('/api/playlist', () => {
+    const user = { _id: uId, name: 'test user', pl: [{ id: 2, name: 'pop' }] };
+
+    it('returns the playlists in the requested order, with their number of tracks', async () => {
+      setCollections({
+        user: findResults([user]),
+        post: { countDocuments: async (query) => query['pl.id'] * 10 },
+      });
+      const response = await get(
+        `/api/playlist?id[]=${uId}_2&id[]=${uId}_1`,
+      ).expect(200);
+      const common = { uId, uNm: 'test user' };
+      assert.deepEqual(response.body, [
+        { id: `${uId}_2`, name: 'pop', ...common, plId: '2', nbTracks: 20 },
+        { id: `${uId}_1`, ...common, plId: '1', nbTracks: 10 },
+      ]);
+    });
+
+    for (const failing of ['user', 'post']) {
+      it(`responds 500 when the "${failing}" collection fails`, async () => {
+        setCollections({
+          user: findResults(failing === 'user' ? dbError : [user]),
+          post: { countDocuments: dbError },
+        });
+        const response = await get(`/api/playlist?id=${uId}_2`).expect(500);
+        assertGenericError(response, /^\[http\] GET \/api\/playlist ERROR/);
+      });
+    }
+  });
+
+  describe('/post (postEdit)', () => {
+    const url = '/api/postEdit'; // same controller as /post/{pId}/edit, and others
+
+    it('renders the dialog to repost a track', async () => {
+      setCollections({
+        user: { findOne: findOneUser },
+        post: {
+          aggregate: emptyAggregate,
+          findOne: async () => ({ _id: postId, eId: '/yt/a', name: 'a track' }),
+        },
+      });
+      const response = await get(`${url}?pId=${postId}`).expect(200);
+      assert.match(response.text, /a track/);
+    });
+
+    it('renders the dialog to add a track', async () => {
+      setCollections({
+        user: { findOne: findOneUser },
+        post: { aggregate: emptyAggregate, ...findResults([]) },
+      });
+      const response = await get(`${url}?eId=/yt/a&title=a+track`).expect(200);
+      assert.match(response.text, /a track/);
+    });
+
+    it('responds when the id of the post is not valid', async () => {
+      setCollections({
+        user: { findOne: findOneUser },
+        post: { aggregate: emptyAggregate },
+      });
+      const response = await get(`${url}?pId=invalid`).expect(200);
+      assert.match(response.text, /can't find that post/);
+    });
+
+    it('responds 500 when the post cannot be fetched', async () => {
+      setCollections({
+        user: { findOne: findOneUser },
+        post: { aggregate: emptyAggregate, findOne: dbError },
+      });
+      const response = await get(`${url}?pId=${postId}`).expect(500);
+      assert.match(response.text, /unexpected error/);
+      assert.equal(errors.length, 1);
+      assert.match(errors[0], /^\[post\] fetchPostById, .*db error/);
+    });
+
+    it('responds 500 when playlists cannot be fetched', async () => {
+      setCollections({
+        user: { findOne: findOneUser },
+        post: { aggregate: failingAggregate },
+      });
+      const response = await get(`${url}?pId=${postId}`).expect(500);
+      assertGenericError(response, /^\[http\] GET \/api\/postEdit ERROR/);
+    });
+
+    it('responds 500 when the user cannot be fetched', async () => {
+      setCollections({
+        user: { findOne: (query, callback) => callback(null, null) },
+      });
+      const response = await get(`${url}?pId=${postId}`).expect(500);
+      assert.match(response.text, /unexpected error/);
     });
   });
 });

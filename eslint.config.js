@@ -101,7 +101,7 @@ module.exports = tseslint.config(
     // To be extended to the other ones, once their warnings are fixed.
     files: [
       'app/{api-v2,domain,features,infrastructure,lib,workers}/**/*.{js,ts}',
-      'app/controllers/api/{follow,notif,post}.js',
+      'app/controllers/api/**/*.js',
       'app/models/{activity,comment,notif,post}.js',
       'test/{functional,unit}/**/*.js',
     ],

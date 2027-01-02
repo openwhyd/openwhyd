@@ -46,107 +46,63 @@ function addUserInfo(userSub, mySub) {
 
 /** @typedef {{auth?: import('../../lib/my-http-wrapper/http/AuthFeatures.js').AuthFeatures}} Features */
 
-/** @type {Record<string, (params: any, cb: (any) => void, features: Features) => void>} */
+/** @returns {Promise<any>} the user, or a falsy value if it was not found or could not be fetched */
+const fetchUserByUid = (uId) =>
+  new Promise((resolve) => userModel.fetchByUid(uId, resolve));
+
+/**
+ * @param {any} p
+ * @param {'subscriptions' | 'subscribers'} listName
+ */
+async function fetchSubscriptionList(p, listName) {
+  if (!p.id) return { error: 'user not found' };
+  const sub = await followModel.fetchUserSubscriptions(p.id);
+  await userModel.fetchUserBios(sub[listName]); // adds name and bio
+  let mySub = sub;
+  if (p.loggedUser && p.loggedUser.id !== String(p.id))
+    mySub = await followModel.fetchUserSubscriptions(p.loggedUser.id);
+  return addUserInfo(sub[listName], p.loggedUser ? mySub.subscriptions : []);
+}
+
+// Actions and field setters return the response. If they throw, the error is
+// logged by the controller, which responds with a generic error.
+
+/** @type {Record<string, (params: any, features: Features) => Promise<any>>} */
 const publicActions = {
-  subscriptions: function (p, cb) {
-    if (!p || !p.id) cb({ error: 'user not found' });
-    else
-      followModel.fetchUserSubscriptions(p.id, function (sub) {
-        userModel.fetchUserBios(sub.subscriptions, function () {
-          if (p.loggedUser && p.loggedUser.id != p.id)
-            followModel.fetchUserSubscriptions(
-              p.loggedUser.id,
-              function (mySub) {
-                cb(
-                  sub
-                    ? addUserInfo(
-                        sub.subscriptions,
-                        mySub ? mySub.subscriptions : [],
-                      )
-                    : null,
-                );
-              },
-            );
-          else
-            cb(
-              sub
-                ? addUserInfo(
-                    sub.subscriptions,
-                    p.loggedUser ? sub.subscriptions : [],
-                  )
-                : null,
-            );
-        });
-      });
+  subscriptions: (p) => fetchSubscriptionList(p, 'subscriptions'),
+  subscribers: (p) => fetchSubscriptionList(p, 'subscribers'),
+  delete: async function (p, features) {
+    if (!p.loggedUser?.id) return { error: 'Please log in first' };
+    const { id, handle, name } = p.loggedUser;
+    console.log(`deleting user id: ${id}, handle: ${handle}`);
+    /** @type {{ error?: string }} */
+    const { error } = await new Promise((resolve) =>
+      userModel.delete(features, { _id: id }, resolve),
+    );
+    if (error) return { error };
+    console.log('deleted user', id);
+    notifEmails.sendUserDeleted(id, name);
+    return {
+      ok: 1,
+      message: 'Your Openwhyd account was deleted. Sorry to see you leave...',
+    };
   },
-  subscribers: function (p, cb) {
-    if (!p || !p.id) cb({ error: 'user not found' });
-    else
-      followModel.fetchUserSubscriptions(p.id, function (sub) {
-        userModel.fetchUserBios(sub.subscribers, function () {
-          if (p.loggedUser && p.loggedUser.id != p.id)
-            followModel.fetchUserSubscriptions(
-              p.loggedUser.id,
-              function (mySub) {
-                cb(
-                  sub
-                    ? addUserInfo(
-                        sub.subscribers,
-                        mySub ? mySub.subscriptions : [],
-                      )
-                    : null,
-                );
-              },
-            );
-          else
-            cb(
-              sub
-                ? addUserInfo(
-                    sub.subscribers,
-                    p.loggedUser ? sub.subscriptions : [],
-                  )
-                : null,
-            );
-        });
-      });
-  },
-  delete: function (p, cb, features) {
-    if (!p || !p.loggedUser || !p.loggedUser.id)
-      cb({ error: 'Please log in first' });
-    else {
-      console.log(
-        `deleting user id: ${p.loggedUser.id}, handle: ${p.loggedUser.handle}`,
-      );
-      userModel.delete(features, { _id: p.loggedUser.id }, function (r) {
-        if (r.error) {
-          cb({ error: r.error });
-          return;
-        }
-        console.log('deleted user', p.loggedUser.id);
-        notifEmails.sendUserDeleted(p.loggedUser.id, p.loggedUser.name);
-        cb({
-          ok: 1,
-          message:
-            'Your Openwhyd account was deleted. Sorry to see you leave...',
-        });
-      });
-    }
-  },
-  askAccountDeletion: function (p, cb) {
-    if (!p || !p.loggedUser || !p.loggedUser.id)
-      cb({ error: 'Please log in first' });
-    else {
-      notifEmails.askAccountDeletion(p.loggedUser.id, p.loggedUser.name);
-      cb({ ok: 1, message: 'Thank you, we will get back to you shortly.' });
-    }
+  askAccountDeletion: async function (p) {
+    if (!p.loggedUser?.id) return { error: 'Please log in first' };
+    notifEmails.askAccountDeletion(p.loggedUser.id, p.loggedUser.name);
+    return { ok: 1, message: 'Thank you, we will get back to you shortly.' };
   },
 };
 
+const saveUser = (user) =>
+  new Promise((resolve) => userModel.save(user, resolve));
+
 function defaultSetter(fieldName) {
-  return function (p, cb) {
-    const u = { _id: p._id };
-    u[fieldName.replace('_', '.')] = p[fieldName];
-    userModel.save(u, cb);
+  return async function (p) {
+    return saveUser({
+      _id: p._id,
+      [fieldName.replace('_', '.')]: p[fieldName],
+    });
   };
 }
 
@@ -180,107 +136,113 @@ function moveUploadedImage(uploadedImg, toDir, uId, currentImg) {
   );
 }
 
-/** @type {Record<string, (params: any, cb: (any) => void, features: Features) => void>} */
+/**
+ * Deletes the previous image of a user, if it was replaced.
+ * @param {string | null} previousImg
+ * @param {string | null} newImg
+ */
+async function deletePreviousImage(previousImg, newImg) {
+  if (!previousImg || previousImg === newImg) return;
+  console.log('deleting previous image: ' + previousImg);
+  try {
+    await uploadCtr.deleteFile(previousImg);
+  } catch (err) {
+    console.warn(
+      `[api.user] failed to delete previous image ${previousImg}: ${err.message}`,
+    );
+  }
+}
+
+/** @type {Record<string, (params: any, features: Features) => Promise<any>>} */
 const fieldSetters = {
-  name: function (p, cb, features) {
-    userModel.renameUser(features, p._id, p.name, cb);
-  },
-  img: function (p, cb, features) {
+  name: (p, features) =>
+    new Promise((resolve, reject) => {
+      userModel.renameUser(features, p._id, p.name, resolve).catch(reject);
+    }),
+  img: async function (p, features) {
     if (typeof p.img !== 'string')
-      return cb({ error: PROFILE_IMAGE_UPDATE_FAILED });
-    userModel.fetchByUid(p._id, async function (user) {
-      const oldImageToDelete = hasProfileImage(user) ? user.img : null;
-      let newFilename;
+      return { error: PROFILE_IMAGE_UPDATE_FAILED };
+    const user = await fetchUserByUid(p._id);
+    if (!user) return { error: 'user not found' };
+    const oldImageToDelete = hasProfileImage(user) ? user.img : null;
+    let newFilename;
+    try {
+      newFilename = !hasProfileImage(p)
+        ? DEFAULT_PROFILE_IMAGE // don't store arbitrary values
+        : await moveUploadedImage(
+            p.img,
+            uploadCtr.config.uAvatarImgDir,
+            p._id,
+            user.img,
+          );
+    } catch (e) {
+      // Note: the error was already logged by uploadCtr.renameTo()
+      return { error: PROFILE_IMAGE_UPDATE_FAILED };
+    }
+    const savedUser = await defaultSetter('img')({
+      _id: p._id,
+      img: newFilename,
+    });
+    await deletePreviousImage(oldImageToDelete, newFilename);
+    // Auth0 refers to /img/u/<uid>, which redirects to the current image.
+    // It may not know that URL yet, if the user logged in a while ago.
+    features.auth?.setUserPicture(p._id, config.userImg(p._id));
+    return savedUser;
+  },
+  cvrImg: async function (p) {
+    if (typeof p.cvrImg !== 'string')
+      return { error: COVER_IMAGE_UPDATE_FAILED };
+    const user = await fetchUserByUid(p._id);
+    if (!user) return { error: 'user not found' };
+    const oldImageToDelete =
+      user.cvrImg && !user.cvrImg.includes('blank') ? user.cvrImg : null;
+    let newFilename = null; // null => remove cvrImg attribute
+    if (!p.cvrImg.includes('blank')) {
       try {
-        newFilename = !hasProfileImage(p)
-          ? DEFAULT_PROFILE_IMAGE // don't store arbitrary values
-          : await moveUploadedImage(
-              p.img,
-              uploadCtr.config.uAvatarImgDir,
-              p._id,
-              user.img,
-            );
+        newFilename = await moveUploadedImage(
+          p.cvrImg,
+          uploadCtr.config.uCoverImgDir,
+          p._id,
+          user.cvrImg,
+        );
       } catch (e) {
         // Note: the error was already logged by uploadCtr.renameTo()
-        cb({ error: PROFILE_IMAGE_UPDATE_FAILED });
-        return;
+        return { error: COVER_IMAGE_UPDATE_FAILED };
       }
-      defaultSetter('img')({ _id: p._id, img: newFilename }, cb);
-      if (oldImageToDelete && oldImageToDelete !== newFilename) {
-        console.log('deleting previous profile pic: ' + oldImageToDelete);
-        await uploadCtr
-          .deleteFile(oldImageToDelete)
-          .catch((err) =>
-            console.warn(
-              `[api.user] failed to delete previous profile image ${oldImageToDelete}: ${err.message}`,
-            ),
-          );
-      }
-      // Auth0 refers to /img/u/<uid>, which redirects to the current image.
-      // It may not know that URL yet, if the user logged in a while ago.
-      features.auth?.setUserPicture(p._id, config.userImg(p._id));
+    }
+    const savedUser = newFilename
+      ? await defaultSetter('cvrImg')({ _id: p._id, cvrImg: newFilename })
+      : await new Promise((resolve) =>
+          userModel.update(p._id, { $unset: { cvrImg: 1 } }, resolve),
+        );
+    await deletePreviousImage(oldImageToDelete, newFilename);
+    return savedUser;
+  },
+  pwd: async function (p, features) {
+    const user = await fetchUserByUid(p._id);
+    if (!user) return { error: 'user not found' };
+    if (features.auth?.sendPasswordChangeRequest) {
+      await features.auth.sendPasswordChangeRequest(user.email);
+      return { error: 'We sent you an email to change your password.' };
+    }
+    if (user.pwd !== userModel.md5(p.oldPwd || ''))
+      return { error: 'Your current password is incorrect' };
+    const savedUser = await defaultSetter('pwd')({
+      _id: p._id,
+      pwd: userModel.md5(p.pwd),
     });
+    notifEmails.sendPasswordUpdated(p._id, user.email);
+    return savedUser;
   },
-  cvrImg: function (p, cb) {
-    if (typeof p.cvrImg !== 'string')
-      return cb({ error: COVER_IMAGE_UPDATE_FAILED });
-    userModel.fetchByUid(p._id, async function (user) {
-      const oldImageToDelete =
-        user.cvrImg && !user.cvrImg.includes('blank') ? user.cvrImg : null;
-      let newFilename = null; // null => remove cvrImg attribute
-      if (!p.cvrImg.includes('blank')) {
-        try {
-          newFilename = await moveUploadedImage(
-            p.cvrImg,
-            uploadCtr.config.uCoverImgDir,
-            p._id,
-            user.cvrImg,
-          );
-        } catch (e) {
-          // Note: the error was already logged by uploadCtr.renameTo()
-          cb({ error: COVER_IMAGE_UPDATE_FAILED });
-          return;
-        }
-      }
-      if (!newFilename) {
-        userModel.update(p._id, { $unset: { cvrImg: 1 } }, cb); // remove cvrImg attribute
-      } else {
-        defaultSetter('cvrImg')({ _id: p._id, cvrImg: newFilename }, cb);
-      }
-      if (oldImageToDelete && oldImageToDelete !== newFilename) {
-        console.log('deleting previous cover image: ' + oldImageToDelete);
-        uploadCtr
-          .deleteFile(oldImageToDelete)
-          .catch((err) =>
-            console.warn(
-              `[api.user] failed to delete previous cover image ${oldImageToDelete}: ${err.message}`,
-            ),
-          );
-      }
-    });
-  },
-  pwd: function (p, cb, features) {
-    userModel.fetchByUid(p._id, function (item) {
-      if (features.auth?.sendPasswordChangeRequest) {
-        features.auth
-          .sendPasswordChangeRequest(item.email)
-          .then(() =>
-            cb({ error: 'We sent you an email to change your password.' }),
-          );
-      } else if (item && item.pwd == userModel.md5(p.oldPwd || '')) {
-        defaultSetter('pwd')({ _id: p._id, pwd: userModel.md5(p.pwd) }, cb);
-        notifEmails.sendPasswordUpdated(p._id, item.email);
-      } else cb({ error: 'Your current password is incorrect' });
-    });
-  },
-  handle: function (p, cb, features) {
-    userModel.setHandle(features, p._id, p.handle, cb);
-  },
-  email: function (p, cb /*, features*/) {
-    cb({
+  handle: (p, features) =>
+    new Promise((resolve) =>
+      userModel.setHandle(features, p._id, p.handle, resolve),
+    ),
+  email: async function (/*p, features*/) {
+    return {
       error:
         'Changing your email address is disabled. Please contact us if you need to update it.',
-    });
+    };
     /*
     p.email = emailModel.normalize(p.email);
     if (!emailModel.validate(p.email))
@@ -301,18 +263,19 @@ const fieldSetters = {
       });
     */
   },
-  pref: function (p, cb) {
+  pref: async function (p) {
     // type each provided pref value accordingly to defaults. "true" boolean was translated to "1"
     for (const i in p.pref)
       p.pref[i] =
         typeof userModel.DEFAULT_PREF[i] == 'boolean'
           ? p.pref[i] == 1
           : p.pref[i];
-    userModel.setPref(p._id, p.pref, cb);
+    return new Promise((resolve) => userModel.setPref(p._id, p.pref, resolve));
   },
-  twId: function (p, cb) {
-    userModel.setTwitterId(p._id, p.twId, p.twTok, p.twSec, cb);
-  },
+  twId: (p) =>
+    new Promise((resolve) =>
+      userModel.setTwitterId(p._id, p.twId, p.twTok, p.twSec, resolve),
+    ),
   bio: defaultSetter('bio'),
   loc: defaultSetter('loc'),
   lnk_home: defaultSetter('lnk_home'),
@@ -371,137 +334,116 @@ exports.fetchUserData = function (user, cb) {
   })();
 };
 
-function fetchUserById(uId, options, cb) {
-  options = options || {};
-  userModel.fetchByUid(uId, function (user) {
-    if (!user) return cb();
-    userModel.fetchPlaylists(user, {}, async function (playlists) {
-      user.pl = playlists || user.pl;
-      if (options.excludePrivateFields) {
-        delete user.pwd;
-        delete user.email;
-        delete user.lastFm;
-        delete user.pref;
-        delete user.fbTok;
-        delete user.twTok;
-        delete user.twSec;
-      }
-      if (options.includeSubscr) {
-        await new Promise((resolve) => countUserSubscr(user, resolve));
-      }
-      cb(user);
-    });
-  });
-}
-
-async function fetchUserByIdOrHandle(uidOrHandle, options, cb) {
-  if (typeof uidOrHandle !== 'string') return cb({ error: 'user not found' });
-  function returnUser(u) {
-    const uId = (u || {}).id;
-    if (!uId) cb({ error: 'user not found' });
-    else fetchUserById(uId, options, cb);
+async function fetchUserById(uId, options = {}) {
+  const user = await fetchUserByUid(uId);
+  if (!user) return { error: 'user not found' };
+  user.pl = await userModel.fetchPlaylists(user, {});
+  if (options.excludePrivateFields) {
+    delete user.pwd;
+    delete user.email;
+    delete user.lastFm;
+    delete user.pref;
+    delete user.fbTok;
+    delete user.twTok;
+    delete user.twSec;
   }
-  const u = await userModel.fetchAndProcessUserById(uidOrHandle);
-  if (u?.id) returnUser(u);
-  else userModel.fetchByHandle(uidOrHandle, returnUser);
+  if (options.includeSubscr) {
+    await new Promise((resolve) => countUserSubscr(user, resolve));
+  }
+  return user;
 }
 
-function handlePublicRequest(
+async function fetchUserByIdOrHandle(uidOrHandle, options) {
+  if (typeof uidOrHandle !== 'string') return { error: 'user not found' };
+  const user =
+    (await userModel.fetchAndProcessUserById(uidOrHandle)) ??
+    (await new Promise((resolve) =>
+      userModel.fetchByHandle(uidOrHandle, resolve),
+    ));
+  return user?.id
+    ? fetchUserById(user.id, options)
+    : { error: 'user not found' };
+}
+
+/** @returns {Promise<any>} the response, or undefined if the request is not a public one */
+async function handlePublicRequest(
   loggedUser,
   reqParams,
-  callback,
   features,
   isPostRequest,
 ) {
   // transforming sequential parameters to named parameters
   reqParams = snip.translateFields(reqParams, SEQUENCED_PARAMETERS);
 
-  const handler = publicActions[reqParams.action];
+  // ignore inherited properties, e.g. `?action=constructor`
+  const handler = Object.keys(publicActions).includes('' + reqParams.action)
+    ? publicActions[reqParams.action]
+    : undefined;
   if (handler === publicActions.delete && !isPostRequest) {
     // compare handlers instead of action names, because `?action[]=delete` also resolves to this handler
     console.warn(
       `[api.user] rejected account deletion: not a POST request, uId: ${loggedUser?.id}`,
     );
-    callback({ error: DELETION_REQUIRES_POST });
-    return true;
+    return { error: DELETION_REQUIRES_POST };
   }
   if (handler) {
     reqParams.loggedUser = loggedUser;
-    handler(reqParams, callback, features);
-    return true;
-  } else if (reqParams.id) {
-    reqParams.excludePrivateFields = true;
-    fetchUserByIdOrHandle(reqParams.id, reqParams, function (u) {
-      const tasks = [callback];
-      if (reqParams.isSubscr)
-        tasks.push(function (u, next) {
-          hasSubscribed(loggedUser, u, next);
-        });
-      if (reqParams.countPosts) tasks.push(countUserPosts);
-      if (reqParams.countLikes) tasks.push(countUserLikes);
-      (function next() {
-        const fct = tasks.pop();
-        fct && fct(u, next);
-      })();
-    });
-    return true;
+    return handler(reqParams, features);
   }
+  if (!reqParams.id) return undefined;
+
+  reqParams.excludePrivateFields = true;
+  const user = await fetchUserByIdOrHandle(reqParams.id, reqParams);
+  if (user.error) return user;
+  if (reqParams.countLikes)
+    await new Promise((resolve) => countUserLikes(user, resolve));
+  if (reqParams.countPosts)
+    await new Promise((resolve) => countUserPosts(user, resolve));
+  if (reqParams.isSubscr)
+    await new Promise((resolve) => hasSubscribed(loggedUser, user, resolve));
+  return user;
 }
 
-function handleAuthRequest(loggedUser, reqParams, callback, features) {
+async function handleAuthRequest(loggedUser, reqParams, features) {
   // make sure a registered user is logged, or return an error page
-  if (false == loggedUser) return callback({ error: 'user not logged in' });
+  if (!loggedUser) return { error: 'user not logged in' };
 
   reqParams._id = loggedUser._id;
 
-  const toUpdate = [];
-  for (const i in fieldSetters)
-    if (reqParams[i] !== undefined) toUpdate.push(i);
+  const toUpdate = Object.keys(fieldSetters).filter(
+    (fieldName) => reqParams[fieldName] !== undefined,
+  );
+  if (!toUpdate.length) return fetchUserById(loggedUser._id, reqParams);
 
-  if (toUpdate.length) {
-    const result = {};
-    (function setNextField(prevResult) {
-      if (prevResult)
-        for (const i in prevResult) result[i] = prevResult[i] || result[i];
-      if (!toUpdate.length) callback(result);
-      else {
-        const fieldName = toUpdate.pop();
-        console.log('calling field setter: ', fieldName);
-        reqParams._id = loggedUser._id; // force the logged user id
-        fieldSetters[fieldName](reqParams, setNextField, features);
-      }
-    })();
-  } else {
-    fetchUserById(loggedUser._id, reqParams, callback);
+  toUpdate.reverse();
+  const result = {};
+  for (const fieldName of toUpdate) {
+    console.log('calling field setter: ', fieldName);
+    reqParams._id = loggedUser._id; // force the logged user id
+    const fieldResult = await fieldSetters[fieldName](reqParams, features);
+    for (const [key, value] of Object.entries(fieldResult ?? {}))
+      result[key] = value || result[key];
   }
+  return result;
 }
 
 // old name: setUserFields()
-function handleRequest(
-  loggedUser,
-  reqParams,
-  callback,
-  features,
-  isPostRequest,
-) {
+async function handleRequest(loggedUser, reqParams, features, isPostRequest) {
   console.log('api.user.handleRequest', {
     action: reqParams.action ?? '(EDIT)',
   });
   try {
-    if (
-      handlePublicRequest(
+    return (
+      (await handlePublicRequest(
         loggedUser,
         reqParams,
-        callback,
         features,
         isPostRequest,
-      )
-    )
-      return true;
-  } catch (e) {
-    return callback({ error: e });
+      )) ?? (await handleAuthRequest(loggedUser, reqParams, features))
+    );
+  } catch (error) {
+    return { error }; // will be logged, and replaced by a generic error message, by localRendering()
   }
-  return handleAuthRequest(loggedUser, reqParams, callback, features);
 }
 
 // these error messages are intended to be displayed to the user, they can be
@@ -552,13 +494,13 @@ exports.controller = async function (request, reqParams, response, features) {
     await userModel.renderDataExport(response, '' + loggedUser._id);
     return;
   }
-  handleRequest(
+  const result = await handleRequest(
     loggedUser,
     isPostRequest ? request.body : reqParams,
-    (result) => response.renderJSON(localRendering(reqParams, result)),
     features,
     isPostRequest,
   );
+  response.renderJSON(localRendering(reqParams, result));
 };
 
 // tests: run the following line(s) in the javascript console of a openwhyd page:

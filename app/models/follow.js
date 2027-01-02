@@ -35,7 +35,11 @@ function transformSubscriberArray(results) {
 }
 
 /** Callers must handle the rejection of the returned promise: `callback` is not called if the query fails. */
-async function fetchArray(query = {}, options, callback) {
+async function fetchArray(
+  query = {},
+  options = undefined,
+  callback = undefined,
+) {
   if (typeof query.uId == 'string' && query.uId.indexOf('/u/') == 0)
     console.error('warning: found uId with /u/ prefix');
   if (typeof query.tId == 'string' && query.tId.indexOf('/u/') == 0)
@@ -97,26 +101,19 @@ exports.countSubscribers = function (uId, cb) {
   );
 };
 
-exports.fetchUserSubscriptions = function (uid, callback) {
+/** Callers must handle the rejection of the returned promise: `callback` is not called if a query fails. */
+exports.fetchUserSubscriptions = async function (uid, callback) {
+  const options = { sort: [['_id', 'desc']] };
+  const [subscriptions, subscribers] = await Promise.all([
+    fetchArray({ uId: uid }, { ...options }),
+    fetchArray({ tId: uid }, { ...options }),
+  ]);
   const result = {
-    subscriptions: [],
-    subscribers: [],
+    subscriptions: transformSubscriptionArray(subscriptions),
+    subscribers: transformSubscriberArray(subscribers),
   };
-  fetchArray(
-    { uId: uid },
-    { sort: [['_id', 'desc']] },
-    function (subscriptions) {
-      result.subscriptions = transformSubscriptionArray(subscriptions);
-      fetchArray(
-        { tId: uid },
-        { sort: [['_id', 'desc']] },
-        function (subscribers) {
-          result.subscribers = transformSubscriberArray(subscribers);
-          callback(result);
-        },
-      );
-    },
-  );
+  callback?.(result);
+  return result;
 };
 
 // HELPERS
