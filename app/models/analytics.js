@@ -5,6 +5,7 @@
 
 const fs = require('node:fs');
 const snip = require('../snip.js');
+const { logError } = require('../lib/log-error.js');
 
 const playlogStream = fs.createWriteStream('./playlog.json.log', {
   flags: 'a', // append
@@ -39,7 +40,7 @@ exports.addPlay = (function () {
       cleanObj._t = Date.now();
       playlogStream.write(JSON.stringify(cleanObj) + '\n');
     } catch (e) {
-      console.error(e.stack);
+      logError(`[analytics] addPlay, uId: ${obj?.uId}, pId: ${obj?.pId}`, e);
     }
   };
 })();
