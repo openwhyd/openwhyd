@@ -5,11 +5,13 @@
  */
 
 const config = require('../../models/config.js');
+const { isObjectId } = require('../../models/mongodb.js');
 const userModel = require('../../models/user.js');
 const postModel = require('../../models/post.js');
 const templateLoader = require('../../templates/templateLoader.js');
 const mainTemplate = require('../../templates/mainTemplate.js');
 const snip = require('../../snip.js');
+const { GENERIC_ERROR } = require('./safeApiErrors.js');
 
 function renderLoginForm() {
   return mainTemplate.renderWhydFrame(
@@ -46,39 +48,43 @@ function renderLoginForm() {
 	*/
 }
 
-function makePostEditDlg(action, reqParams, playlists, cb) {
-  postModel.fetchPostById(reqParams.pId, function (post) {
-    if (!post)
-      return cb("Sorry, we can't find that post... Maybe was it deleted?"); // TODO: replace by standard error page
-    const p = {
-      embed: config.translateEidToUrl(post.eId),
-      title: post.name,
-      text: post.text || '',
-      img: post.img,
-      playlists: playlists, //user.pl,
-      embedded: true,
-    };
-    if (reqParams.ctx) p.ctx = reqParams.ctx;
-    if (action == 'edit') {
-      p.editPost = true;
-      p.pId = reqParams.pId;
-      if (post.pl) {
-        post.pl._js_name = snip.sanitizeJsStringInHtml(post.pl.name);
-        p.pl = post.pl;
-      }
-    } else {
-      p.repost = true;
-      p.pId = reqParams.pId;
-      // bug fix: avoid re-mentionning users mentionned in the original post
-      p.text = p.text.replace(snip.RE_MENTION, function (str, name) {
-        return name;
-      });
+/** @returns {Promise<object | null>} the template parameters, or null if the post was not found */
+async function makePostEditDlg(action, reqParams, playlists) {
+  const post =
+    isObjectId(reqParams.pId) &&
+    (await new Promise((resolve) =>
+      postModel.fetchPostById(reqParams.pId, resolve),
+    ));
+  if (!post) return null;
+  const p = {
+    embed: config.translateEidToUrl(post.eId),
+    title: post.name,
+    text: post.text || '',
+    img: post.img,
+    playlists: playlists, //user.pl,
+    embedded: true,
+  };
+  if (reqParams.ctx) p.ctx = reqParams.ctx;
+  if (action === 'edit') {
+    p.editPost = true;
+    p.pId = reqParams.pId;
+    if (post.pl) {
+      post.pl._js_name = snip.sanitizeJsStringInHtml(post.pl.name);
+      p.pl = post.pl;
     }
-    cb(null, p);
-  });
+  } else {
+    p.repost = true;
+    p.pId = reqParams.pId;
+    // bug fix: avoid re-mentionning users mentionned in the original post
+    p.text = p.text.replace(snip.RE_MENTION, function (str, name) {
+      return name;
+    });
+  }
+  return p;
 }
 
-function makeAddDlg(reqParams, playlists, user, cb) {
+/** Callers must handle the rejection of the returned promise. */
+async function makeAddDlg(reqParams, playlists, user) {
   const p = {
     urlPrefix: config.urlPrefix,
     uId: user.id || '' + user._id,
@@ -106,7 +112,7 @@ function makeAddDlg(reqParams, playlists, user, cb) {
 		render(p);
 	});
 	*/
-  postModel.fetchPosts(
+  await postModel.fetchPosts(
     { eId: eId, uId: user.id },
     {},
     { limit: 1 },
@@ -116,9 +122,9 @@ function makeAddDlg(reqParams, playlists, user, cb) {
           'You already added this track, ' +
           snip.renderTimestamp(Date.now() - posts[0]._id.getTimestamp()) +
           ' ago.';
-      cb(null, p);
     },
   );
+  return p;
 }
 
 /**
@@ -128,34 +134,36 @@ exports.controller = async function (request, reqParams, response) {
   request.logToConsole('bookmarklet.controller', reqParams);
   if (!reqParams) reqParams = {};
 
-  const user = await request.checkLogin();
-  if (!user) {
+  const loggedUser = await request.checkLogin();
+  if (!loggedUser) {
     const html = renderLoginForm({ redirect: request.url });
     return response.renderHTML(html);
   }
 
-  function render(error, params) {
-    if (error) return response.renderHTML(error);
-    templateLoader.loadTemplate(
-      reqParams.v == 2
-        ? 'app/templates/postEditV2.html'
-        : 'app/templates/postEdit.html', // TODO: effacer postEdit.html et postBox.js
-      function (template) {
-        response.renderHTML(template.render(params));
-      },
-    );
-  }
+  const user = await new Promise((resolve) =>
+    userModel.fetchByUid(loggedUser.id, resolve),
+  );
+  if (!user) return response.renderHTML(GENERIC_ERROR, 500); // the error was logged by fetchByUid()
+  const playlists = await userModel.fetchPlaylists(user, {});
 
-  userModel.fetchByUid(user.id, function (user) {
-    userModel.fetchPlaylists(user, {}, function (playlists) {
-      if (reqParams.pId) {
-        // repost or edit from openwhyd ui
-        const action = request.url.split('?')[0].split('/').pop();
-        makePostEditDlg(action, reqParams, playlists, render);
-      } else if (reqParams.embed || reqParams.eId) {
-        // adding new track from bookmarklet or external search results on openwhyd.org
-        makeAddDlg(reqParams, playlists, user, render);
-      } else response.badRequest();
-    });
-  });
+  let params;
+  if (reqParams.pId) {
+    // repost or edit from openwhyd ui
+    const action = request.url.split('?')[0].split('/').pop();
+    params = await makePostEditDlg(action, reqParams, playlists);
+    if (!params)
+      return response.renderHTML(
+        "Sorry, we can't find that post... Maybe was it deleted?",
+      ); // TODO: replace by standard error page
+  } else if (reqParams.embed || reqParams.eId) {
+    // adding new track from bookmarklet or external search results on openwhyd.org
+    params = await makeAddDlg(reqParams, playlists, user);
+  } else return response.badRequest();
+
+  const template = templateLoader.loadTemplate(
+    Number(reqParams.v) === 2
+      ? 'app/templates/postEditV2.html'
+      : 'app/templates/postEdit.html', // TODO: effacer postEdit.html et postBox.js
+  );
+  response.renderHTML(template.render(params));
 };

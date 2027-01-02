@@ -450,13 +450,15 @@ exports.fetchPlaylistPosts = function (uId, plId, options = {}, handler) {
   );
 };
 
-exports.countPlaylistPosts = async function (uId, plId, handler) {
+/** Callers must handle the rejection of the returned promise: `handler` is not called if the query fails. */
+exports.countPlaylistPosts = async function (uId, plId, handler = undefined) {
   assert.ok(uId, 'countPlaylistPosts: uId is required');
   const nbPosts = await db['post'].countDocuments({
     uId,
     'pl.id': parseInt(plId, 10),
   });
-  handler(nbPosts);
+  handler?.(nbPosts);
+  return nbPosts;
 };
 
 exports.setPlaylist = function (uId, plId, plName, handler) {
