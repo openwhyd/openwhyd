@@ -308,11 +308,11 @@ describe('legacy API endpoints, when something goes wrong', () => {
       /** @type {any} */
       let analytics;
       /** @type {any} */
-      let lastFm;
+      let snip;
       /** @type {any} */
       let originalAddPlay;
       /** @type {any} */
-      let originalUpdateNowPlaying;
+      let originalHttpRequestJSON;
       /** @type {any[]} */
       let plays;
       /** @type {any[]} */
@@ -323,14 +323,15 @@ describe('legacy API endpoints, when something goes wrong', () => {
       beforeEach(() => {
         // loaded here because they depend on the env vars that are set in before()
         analytics = require('../../app/models/analytics.js');
-        ({ lastFm } = require('../../app/controllers/api/lastFm.js'));
+        snip = require('../../app/snip.js');
         originalAddPlay = analytics.addPlay;
-        originalUpdateNowPlaying = lastFm.updateNowPlaying;
+        originalHttpRequestJSON = snip.httpRequestJSON;
         plays = [];
         updates = [];
         analytics.addPlay = (play) => plays.push(play);
         nowPlaying = new Promise((resolve) => {
-          lastFm.updateNowPlaying = resolve;
+          snip.httpRequestJSON = (url, { body }) =>
+            resolve({ url, params: new URLSearchParams(body) });
         });
         setCollections({
           post: {
@@ -345,7 +346,7 @@ describe('legacy API endpoints, when something goes wrong', () => {
 
       afterEach(() => {
         analytics.addPlay = originalAddPlay;
-        lastFm.updateNowPlaying = originalUpdateNowPlaying;
+        snip.httpRequestJSON = originalHttpRequestJSON;
       });
 
       it('returns the post, logs the play and updates "now playing" on Last.fm', async () => {
@@ -363,12 +364,13 @@ describe('legacy API endpoints, when something goes wrong', () => {
           { eId, pId, playerId, own },
           { eId: '/yt/abc', pId: postId, playerId: uId, own: false },
         );
-        assert.deepEqual(await nowPlaying, {
-          sk: 'session key',
-          artist: 'some artist',
-          track: 'some title',
-          duration: 123,
-        });
+        const { url, params } = await nowPlaying;
+        assert.match(url, /^https:/); // the session key must be encrypted
+        assert.equal(params.get('method'), 'track.updateNowPlaying');
+        assert.equal(params.get('sk'), 'session key');
+        assert.equal(params.get('artist'), 'some artist');
+        assert.equal(params.get('track'), 'some title');
+        assert.equal(params.get('duration'), '123');
         assert.deepEqual(errors, []);
       });
 

@@ -44,7 +44,7 @@ function LastFM(apiKey, apiSecret) {
     p.api_key = apiKey;
     p.format = 'json';
 
-    let path = 'http://' + API_HOST + API_PREFIX;
+    let path = 'https://' + API_HOST + API_PREFIX;
     const body = querystring.stringify(p);
 
     if ((options.method || '').toLowerCase() == 'post') {
